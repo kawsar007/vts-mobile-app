@@ -5,11 +5,11 @@ module.exports = {
     slug: "oton_gps",
     version: "1.0.0",
     orientation: "portrait",
-    icon: "./assets/icon.png",
+    icon: "./assets/img/logo.png",
     userInterfaceStyle: "light",
     newArchEnabled: true,
     splash: {
-      image: "./assets/splash-icon.png",
+      image: "./assets/img/logo.png",
       resizeMode: "contain",
       backgroundColor: "#ffffff"
     },

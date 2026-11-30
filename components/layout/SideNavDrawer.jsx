@@ -1,18 +1,15 @@
+import { Ionicons } from "@expo/vector-icons";
 import {
-  View,
+  Animated,
+  Dimensions,
+  Modal,
+  ScrollView,
+  StyleSheet,
   Text,
   TouchableOpacity,
-  StyleSheet,
-  Modal,
-  Dimensions,
-  StatusBar,
-  Alert,
-  Platform,
-  Animated,
   TouchableWithoutFeedback,
-  ScrollView,
+  View
 } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
 
 const { width, height } = Dimensions.get("window");
 const DRAWER_WIDTH = width * 0.75;
@@ -154,7 +151,7 @@ export const SideNavigationDrawer = ({
                     styles.versionText,
                     { color: isDark ? "#6b7280" : "#9ca3af" },
                   ]}>
-                  TrackFleet v1.0.0
+                  OtonGPS v1.0.1
                 </Text>
               </View>
             </Animated.View>
