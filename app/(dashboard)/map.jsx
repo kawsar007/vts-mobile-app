@@ -11,6 +11,7 @@ import React, {
 import {
   ActivityIndicator,
   Dimensions,
+  Image,
   Modal,
   ScrollView,
   StyleSheet,
@@ -79,25 +80,52 @@ const formatAddress = (result) => {
 const VehicleMarkerIcon = React.memo(function VehicleMarkerIcon({ running }) {
   return (
     <View style={styles.markerContainer}>
-      <View
-        style={[
-          styles.markerInner,
-          { backgroundColor: running ? "#22c55e" : "#ef4444" },
-        ]}>
-        <MaterialCommunityIcons
-          name={running ? "truck-fast" : "truck"}
-          size={20}
-          color='#fff'
+      <View style={styles.markerInner}>
+        <Image
+          source={
+            running
+              ? require("../../assets/img/start-car.png")
+              : require("../../assets/img/stop-car.png")
+          }
+          style={styles.markerImage}
+          resizeMode='contain'
+          fadeDuration={0}
         />
       </View>
       {!running && (
-        <View style={styles.stopBadge}>
-          <MaterialCommunityIcons name='stop' size={10} color='#fff' />
+        <View>
+          <Image
+            source={require("../../assets/img/stop-car.png")}
+            resizeMode='contain'
+            fadeDuration={0}
+          />
         </View>
       )}
     </View>
   );
 });
+// const VehicleMarkerIcon = React.memo(function VehicleMarkerIcon({ running }) {
+//   return (
+//     <View style={styles.markerContainer}>
+//       <View
+//         style={[
+//           styles.markerInner,
+//           // { backgroundColor: running ? "#22c55e" : "#ef4444" },
+//         ]}>
+//         <MaterialCommunityIcons
+//           name={running ? "truck-fast" : "truck"}
+//           size={20}
+//           color='#fff'
+//         />
+//       </View>
+//       {!running && (
+//         <View style={styles.stopBadge}>
+//           <MaterialCommunityIcons name='stop' size={10} color='#fff' />
+//         </View>
+//       )}
+//     </View>
+//   );
+// });
 
 export default function GoogleMap({
   showVehicles,
@@ -150,7 +178,7 @@ export default function GoogleMap({
 
   console.log("History:--->", history);
   console.log("Fetching History:--->", fetchHistory)
-  
+
 
   // Follow feature
   const {
@@ -533,7 +561,7 @@ export default function GoogleMap({
         style={[styles.refreshBtn, { backgroundColor: theme.iconColorFocused }]}
         onPress={refresh}
         disabled={locationsLoading}
-        >
+      >
         {locationsLoading ? (
           <ActivityIndicator size='small' color='#fff' />
         ) : (
@@ -700,8 +728,8 @@ export default function GoogleMap({
                   value={
                     selectedVehicle?.latitude && selectedVehicle?.longitude
                       ? `${Number(selectedVehicle.latitude).toFixed(5)}, ${Number(
-                          selectedVehicle.longitude,
-                        ).toFixed(5)}`
+                        selectedVehicle.longitude,
+                      ).toFixed(5)}`
                       : "N/A"
                   }
                   isDark={isDark}
@@ -988,24 +1016,17 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     justifyContent: "center",
     alignItems: "center",
-    borderWidth: 3,
-    borderColor: "#fff",
     shadowColor: "#000",
     shadowOpacity: 0.3,
     shadowRadius: 4,
     elevation: 5,
   },
-  stopBadge: {
-    position: "absolute",
-    top: -4,
-    right: -4,
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    backgroundColor: "#ef4444",
-    justifyContent: "center",
-    alignItems: "center",
-    borderWidth: 2,
-    borderColor: "#fff",
+  markerImage: {
+    width: 34,
+    height: 34,
+  },
+   markerImage: {
+    width: 34,
+    height: 34,
   },
 });
