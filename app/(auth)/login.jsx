@@ -1,28 +1,29 @@
+import { Ionicons } from "@expo/vector-icons";
+import Entypo from "@expo/vector-icons/Entypo";
+import { useState } from "react";
 import {
+  Alert,
+  Image,
   Keyboard,
-  StyleSheet,
-  Text,
-  View,
-  TouchableWithoutFeedback,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
-  Alert,
+  StyleSheet,
+  Text,
   TouchableOpacity,
+  TouchableWithoutFeedback,
+  View,
 } from "react-native";
-import React, { useState } from "react";
-import ThemedView from "../../components/ThemedView";
-import ThemedText from "../../components/ThemedText";
-import Spacer from "../../components/Spacer";
-import { Link } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
+import Spacer from "../../components/Spacer";
 import ThemedButton from "../../components/ThemedButton";
-import ThemedTextInput from "../../components/ThemedTextInput";
-import { useUser } from "../../hooks/useUser";
-import { Colors } from "../../constants/Colors";
 import ThemedLoader from "../../components/ThemedLoader";
-import { Ionicons } from "@expo/vector-icons";
-import Entypo from "@expo/vector-icons/Entypo";
+import ThemedText from "../../components/ThemedText";
+import ThemedTextInput from "../../components/ThemedTextInput";
+import ThemedView from "../../components/ThemedView";
+import { Colors } from "../../constants/Colors";
+import { useUser } from "../../hooks/useUser";
+
 const Login = () => {
   const { login } = useUser();
   const [username, setUsername] = useState("");
@@ -126,113 +127,133 @@ const Login = () => {
             keyboardShouldPersistTaps='handled'
             showsVerticalScrollIndicator={false}>
             <ThemedView style={styles.container}>
-              <View style={styles.headerContainer}>
-                <ThemedText title={true} style={styles.title}>
-                  Welcome Back
-                </ThemedText>
-                <ThemedText style={styles.subtitle}>
-                  Sign in to continue
-                </ThemedText>
-              </View>
-
-              <View style={styles.formContainer}>
-                {/* General Error Message */}
-                {errors.general && (
-                  <View style={styles.errorContainer}>
-                    <Text style={styles.errorText}>{errors.general}</Text>
-                  </View>
-                )}
-
-                {/* Username Input */}
-                <View style={styles.inputWrapper}>
-                  <ThemedText style={styles.label}>Username</ThemedText>
-                  <ThemedTextInput
-                    style={[styles.input, errors.username && styles.inputError]}
-                    placeholder='Enter your username'
-                    autoCapitalize='none'
-                    autoCorrect={false}
-                    onChangeText={handleUsernameChange}
-                    value={username}
-                    editable={!isLoading}
+              <View style={styles.content}>
+                <View style={styles.headerContainer}>
+                  <Image
+                    source={require("../../assets/img/logo.png")}
+                    style={styles.logo}
+                    resizeMode='contain'
                   />
-                  {errors.username && (
-                    <Text style={styles.fieldError}>{errors.username}</Text>
-                  )}
+                  <ThemedText title={true} style={styles.title}>
+                    Welcome Back
+                  </ThemedText>
+                  <ThemedText style={styles.subtitle}>
+                    Sign in to continue
+                  </ThemedText>
                 </View>
 
-                {/* Password Input */}
-                <View style={styles.inputWrapper}>
-                  <ThemedText style={styles.label}>Password</ThemedText>
-                  <View style={styles.passwordContainer}>
+                <View style={styles.formContainer}>
+                  {/* General Error Message */}
+                  {errors.general && (
+                    <View style={styles.errorContainer}>
+                      <Ionicons
+                        name='alert-circle'
+                        size={16}
+                        color={Colors.warning}
+                      />
+                      <Text style={styles.errorText}>{errors.general}</Text>
+                    </View>
+                  )}
+
+                  {/* Username Input */}
+                  <View style={styles.inputWrapper}>
+                    <ThemedText style={styles.label}>Username</ThemedText>
                     <ThemedTextInput
                       style={[
                         styles.input,
-                        errors.password && styles.inputError,
+                        errors.username && styles.inputError,
                       ]}
-                      placeholder='Enter your password'
-                      onChangeText={handlePasswordChange}
-                      value={password}
-                      secureTextEntry={!showPassword}
-                      editable={!isLoading}
+                      placeholder='Enter your username'
+                      placeholderTextColor='#9ca3af'
                       autoCapitalize='none'
+                      autoCorrect={false}
+                      onChangeText={handleUsernameChange}
+                      value={username}
+                      editable={!isLoading}
                     />
-                    <TouchableOpacity
-                      style={styles.eyeIconContainer}
-                      onPress={() => setShowPassword(!showPassword)}
-                      disabled={isLoading}>
-                      <Text style={styles.eyeIcon}>
-                        {/* {showPassword ? "👁️" : "👁️‍🗨️"} */}
+                    {errors.username && (
+                      <Text style={styles.fieldError}>{errors.username}</Text>
+                    )}
+                  </View>
+
+                  {/* Password Input */}
+                  <View style={styles.inputWrapper}>
+                    <ThemedText style={styles.label}>Password</ThemedText>
+                    <View style={styles.passwordContainer}>
+                      <ThemedTextInput
+                        style={[
+                          styles.input,
+                          styles.passwordInput,
+                          errors.password && styles.inputError,
+                        ]}
+                        placeholder='Enter your password'
+                        placeholderTextColor='#9ca3af'
+                        onChangeText={handlePasswordChange}
+                        value={password}
+                        secureTextEntry={!showPassword}
+                        editable={!isLoading}
+                        autoCapitalize='none'
+                      />
+                      <TouchableOpacity
+                        style={styles.eyeIconContainer}
+                        onPress={() => setShowPassword(!showPassword)}
+                        disabled={isLoading}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
                         {showPassword ? (
-                          <Ionicons name='eye' size={18} />
+                          <Ionicons name='eye' size={19} color='#64748b' />
                         ) : (
                           <Entypo
                             name='eye-with-line'
-                            size={18}
-                            color='black'
+                            size={19}
+                            color='#64748b'
                           />
                         )}
-                      </Text>
-                    </TouchableOpacity>
+                      </TouchableOpacity>
+                    </View>
+                    {errors.password && (
+                      <Text style={styles.fieldError}>{errors.password}</Text>
+                    )}
                   </View>
-                  {errors.password && (
-                    <Text style={styles.fieldError}>{errors.password}</Text>
-                  )}
-                </View>
 
-                {/* Forgot Password Link */}
-                <TouchableWithoutFeedback>
-                  <View style={styles.forgotPasswordContainer}>
-                    <ThemedText style={styles.forgotPasswordText}>
-                      Forgot Password?
+                  {/* Forgot Password Link */}
+                  <TouchableWithoutFeedback>
+                    <View style={styles.forgotPasswordContainer}>
+                      <ThemedText style={styles.forgotPasswordText}>
+                        Forgot Password?
+                      </ThemedText>
+                    </View>
+                  </TouchableWithoutFeedback>
+
+                  <Spacer height={24} />
+
+                  {/* Login Button */}
+                  <ThemedButton
+                    onPress={handleSubmit}
+                    disabled={isLoading}
+                    style={[
+                      styles.loginButton,
+                      isLoading && styles.loginButtonDisabled,
+                    ]}>
+                    {isLoading ? (
+                      <ThemedLoader size='small' color='#f2f2f2' />
+                    ) : (
+                      <Text style={styles.loginButtonText}>Login</Text>
+                    )}
+                  </ThemedButton>
+
+                  <Spacer height={28} />
+
+                  {/* Access Info */}
+                  <View style={styles.infoContainer}>
+                    <Ionicons
+                      name='information-circle-outline'
+                      size={16}
+                      color={Colors.primary}
+                    />
+                    <ThemedText style={styles.infoText}>
+                      Access limited to vehicle owners and managers only
                     </ThemedText>
                   </View>
-                </TouchableWithoutFeedback>
-
-                <Spacer height={20} />
-
-                {/* Login Button */}
-                <ThemedButton
-                  onPress={handleSubmit}
-                  disabled={isLoading}
-                  style={[
-                    styles.loginButton,
-                    isLoading && styles.loginButtonDisabled,
-                  ]}>
-                  {isLoading ? (
-                    <ThemedLoader size='small' color='#f2f2f2' />
-                  ) : (
-                    <Text style={styles.loginButtonText}>Login</Text>
-                  )}
-                </ThemedButton>
-
-                <Spacer height={30} />
-
-                {/* Access Info */}
-                <Spacer height={20} />
-                <View style={styles.infoContainer}>
-                  <ThemedText style={styles.infoText}>
-                    ℹ️ Access limited to vehicle owners and managers only
-                  </ThemedText>
                 </View>
               </View>
             </ThemedView>
@@ -248,36 +269,55 @@ export default Login;
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
+    backgroundColor: "#ffffff",
   },
   container: {
     flex: 1,
     justifyContent: "center",
+    alignItems: "center",
     paddingHorizontal: 20,
+    paddingVertical: 24,
+  },
+  // Caps the form's width on larger screens (tablets/web) so the layout
+  // stays readable and centered instead of stretching edge to edge, while
+  // `width: "100%"` keeps it filling narrow phone screens exactly as
+  // before.
+  content: {
+    width: "100%",
+    maxWidth: 420,
+    alignSelf: "center",
   },
   headerContainer: {
     alignItems: "center",
-    marginBottom: 40,
+    marginBottom: 36,
+  },
+  logo: {
+    width: 172,
+    height: 72,
+    marginBottom: 16,
   },
   title: {
     fontSize: 28,
-    fontWeight: "bold",
-    marginBottom: 8,
+    fontWeight: "700",
+    color: "#0f172a",
+    marginBottom: 6,
   },
   subtitle: {
-    fontSize: 16,
-    opacity: 0.7,
+    fontSize: 15,
+    color: "#64748b",
   },
   formContainer: {
     width: "100%",
   },
   inputWrapper: {
-    marginBottom: 20,
+    marginBottom: 18,
   },
   label: {
-    fontSize: 14,
+    fontSize: 13.5,
     fontWeight: "600",
+    color: "#334155",
     marginBottom: 8,
-    marginLeft: 4,
+    marginLeft: 2,
   },
   input: {
     width: "100%",
@@ -285,19 +325,18 @@ const styles = StyleSheet.create({
   passwordContainer: {
     position: "relative",
     width: "100%",
+    justifyContent: "center",
   },
   passwordInput: {
     paddingRight: 50,
   },
   eyeIconContainer: {
     position: "absolute",
-    right: 12,
-    top: "35%",
-    transform: [{ translateY: -12 }],
-    padding: 8,
-  },
-  eyeIcon: {
-    fontSize: 20,
+    right: 14,
+    top: 0,
+    bottom: 0,
+    justifyContent: "center",
+    alignItems: "center",
   },
   inputError: {
     borderColor: Colors.warning,
@@ -307,33 +346,37 @@ const styles = StyleSheet.create({
     color: Colors.warning,
     fontSize: 12,
     marginTop: 4,
-    marginLeft: 4,
+    marginLeft: 2,
   },
   errorContainer: {
-    backgroundColor: "#f5c1c8",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: "#fdecea",
     borderColor: Colors.warning,
     borderWidth: 1,
-    borderRadius: 8,
+    borderRadius: 10,
     padding: 12,
     marginBottom: 20,
   },
   errorText: {
+    flex: 1,
     color: Colors.warning,
-    fontSize: 14,
-    textAlign: "center",
+    fontSize: 13.5,
   },
   forgotPasswordContainer: {
     alignSelf: "flex-end",
-    marginTop: -8,
+    marginTop: -6,
   },
   forgotPasswordText: {
-    fontSize: 14,
+    fontSize: 13.5,
     color: Colors.primary,
-    fontWeight: "500",
+    fontWeight: "600",
   },
   loginButton: {
     width: "100%",
-    height: 60,
+    height: 56,
+    borderRadius: 12,
     justifyContent: "center",
     alignItems: "center",
   },
@@ -343,7 +386,8 @@ const styles = StyleSheet.create({
   loginButtonText: {
     color: "#f2f2f2",
     fontSize: 16,
-    fontWeight: "600",
+    fontWeight: "700",
+    letterSpacing: 0.3,
   },
   registerContainer: {
     flexDirection: "row",
@@ -359,14 +403,17 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   infoContainer: {
-    backgroundColor: Colors.primary + "15",
-    borderRadius: 8,
-    padding: 12,
+    flexDirection: "row",
     alignItems: "center",
+    gap: 8,
+    backgroundColor: Colors.primary + "15",
+    borderRadius: 10,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
   },
   infoText: {
-    fontSize: 12,
-    textAlign: "center",
-    opacity: 0.8,
+    flex: 1,
+    fontSize: 12.5,
+    color: "#475569",
   },
 });
