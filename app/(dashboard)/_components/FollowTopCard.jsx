@@ -1,68 +1,79 @@
 // app/(dashboard)/_components/FollowTopCard.js
-import React, { useState } from "react";
-import { View, TouchableOpacity, StyleSheet, Animated } from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
+import React, { useState } from "react";
+import { StyleSheet, TouchableOpacity, View } from "react-native";
 import ThemedText from "../../../components/ThemedText";
+import { useReverseGeocoding } from "../../../hooks/useReverseGeocode";
 
-export default function FollowTopCard({
-  followingVehicle,
-  followPath,
-  isDark,
-  theme,
-  formatTime,
-  onExpand,
-}) {
+const ACCENT_COLOR = "#2563eb"; // matches the blue accent used elsewhere in the app (TabBar, markers)
+
+const getStatusColor = (value, type, fallbackColor) => {
+  if (type === "battery") {
+    if (value >= 80) return "#22c55e";
+    if (value >= 40) return "#f59e0b";
+    return "#ef4444";
+  }
+  if (type === "network") {
+    if (value >= 70) return "#22c55e";
+    if (value >= 40) return "#f59e0b";
+    return "#ef4444";
+  }
+  if (type === "satellite") {
+    if (value >= 6) return "#22c55e";
+    if (value >= 4) return "#f59e0b";
+    return "#ef4444";
+  }
+  return fallbackColor;
+};
+
+function FollowTopCard({ followingVehicle, followPath, theme, formatTime }) {
   const [isExpanded, setIsExpanded] = useState(false);
 
-  if (!followPath || followPath.length === 0) return null;
+  // Hooks must run unconditionally on every render of this component, so
+  // this is called before any early return below (previously it ran
+  // AFTER an early `return null`, which meant this component called a
+  // different number of hooks between renders whenever followPath toggled
+  // empty/non-empty — a real crash risk, not just a style issue).
+  // Optional chaining keeps this safe to call even when followPath is
+  // empty; useReverseGeocoding already handles undefined lat/lng cleanly.
+  const latestData =
+    followPath && followPath.length > 0
+      ? followPath[followPath.length - 1]
+      : null;
 
-  const latestData = followPath[followPath.length - 1];
+  const {
+    addressBn: vehicleAddressBn,
+    loading: vehicleAddressLoading,
+    error: vehicleAddressError,
+  } = useReverseGeocoding(latestData?.latitude, latestData?.longitude);
+
+  if (!latestData) return null;
+
   const isRunning = Number(latestData.engine) === 1;
 
-  const toggleExpand = () => {
-    setIsExpanded(!isExpanded);
-  };
+  const toggleExpand = () => setIsExpanded((prev) => !prev);
 
-  const getStatusColor = (value, type) => {
-    if (type === "battery") {
-      if (value >= 80) return "#22c55e";
-      if (value >= 40) return "#f59e0b";
-      return "#ef4444";
-    }
-    if (type === "network") {
-      if (value >= 70) return "#22c55e";
-      if (value >= 40) return "#f59e0b";
-      return "#ef4444";
-    }
-    if (type === "satellite") {
-      if (value >= 6) return "#22c55e";
-      if (value >= 4) return "#f59e0b";
-      return "#ef4444";
-    }
-    return theme.iconColorFocused;
-  };
+  const addressText = vehicleAddressLoading
+    ? "Resolving location…"
+    : vehicleAddressBn || (vehicleAddressError ? "Address unavailable" : "—");
 
   return (
     <TouchableOpacity
-      style={[
-        styles.container,
-        {
-          backgroundColor: isDark
-            ? "rgba(26, 26, 26, 0.95)"
-            : "rgba(255, 255, 255, 0.95)",
-        },
-      ]}
+      style={styles.container}
       onPress={toggleExpand}
-      activeOpacity={0.8}>
+      activeOpacity={0.85}>
       {/* Header */}
       <View style={styles.header}>
         <View style={styles.headerLeft}>
           <MaterialCommunityIcons
-            name="target-account"
+            name='target-account'
             size={20}
-            color="#6366f1"
+            color={ACCENT_COLOR}
           />
-          <ThemedText style={styles.vehicleName}>
+          <ThemedText
+            style={styles.vehicleName}
+            numberOfLines={1}
+            ellipsizeMode='tail'>
             {followingVehicle}
           </ThemedText>
           <View
@@ -75,15 +86,27 @@ export default function FollowTopCard({
         <MaterialCommunityIcons
           name={isExpanded ? "chevron-up" : "chevron-down"}
           size={20}
-          color={isDark ? "#fff" : "#000"}
+          color='#64748b'
         />
+      </View>
+
+      {/* Address subtitle — full width, truncated, so a long (especially
+          Bangla) address can never squeeze or overflow the header row. */}
+      <View style={styles.subtitleRow}>
+        <MaterialCommunityIcons name='map-marker' size={13} color='#94a3b8' />
+        <ThemedText
+          style={styles.subtitleText}
+          numberOfLines={1}
+          ellipsizeMode='tail'>
+          {addressText}
+        </ThemedText>
       </View>
 
       {/* Compact View - Always Visible */}
       <View style={styles.compactStats}>
         <View style={styles.compactStatItem}>
           <MaterialCommunityIcons
-            name="speedometer"
+            name='speedometer'
             size={16}
             color={theme.iconColorFocused}
           />
@@ -110,7 +133,7 @@ export default function FollowTopCard({
 
         <View style={styles.compactStatItem}>
           <MaterialCommunityIcons
-            name="map-marker-path"
+            name='map-marker-path'
             size={16}
             color={theme.iconColorFocused}
           />
@@ -132,9 +155,13 @@ export default function FollowTopCard({
             <View style={styles.statsGrid}>
               <View style={styles.gridItem}>
                 <MaterialCommunityIcons
-                  name="battery-70"
+                  name='battery-70'
                   size={18}
-                  color={getStatusColor(latestData.batt_level, "battery")}
+                  color={getStatusColor(
+                    latestData.batt_level,
+                    "battery",
+                    theme.iconColorFocused,
+                  )}
                 />
                 <ThemedText style={styles.gridValue}>
                   {latestData.batt_level || 0}%
@@ -144,11 +171,12 @@ export default function FollowTopCard({
 
               <View style={styles.gridItem}>
                 <MaterialCommunityIcons
-                  name="signal"
+                  name='signal'
                   size={18}
                   color={getStatusColor(
                     latestData.network_strength,
-                    "network"
+                    "network",
+                    theme.iconColorFocused,
                   )}
                 />
                 <ThemedText style={styles.gridValue}>
@@ -159,9 +187,13 @@ export default function FollowTopCard({
 
               <View style={styles.gridItem}>
                 <MaterialCommunityIcons
-                  name="satellite-variant"
+                  name='satellite-variant'
                   size={18}
-                  color={getStatusColor(latestData.satellite, "satellite")}
+                  color={getStatusColor(
+                    latestData.satellite,
+                    "satellite",
+                    theme.iconColorFocused,
+                  )}
                 />
                 <ThemedText style={styles.gridValue}>
                   {latestData.satellite || 0}
@@ -179,11 +211,9 @@ export default function FollowTopCard({
             <View style={styles.statsGrid}>
               <View style={styles.gridItem}>
                 <MaterialCommunityIcons
-                  name="air-conditioner"
+                  name='air-conditioner'
                   size={18}
-                  color={
-                    Number(latestData.ac) === 1 ? "#22c55e" : "#9ca3af"
-                  }
+                  color={Number(latestData.ac) === 1 ? "#22c55e" : "#9ca3af"}
                 />
                 <ThemedText style={styles.gridValue}>
                   {Number(latestData.ac) === 1 ? "On" : "Off"}
@@ -193,7 +223,7 @@ export default function FollowTopCard({
 
               <View style={styles.gridItem}>
                 <MaterialCommunityIcons
-                  name="fuel"
+                  name='fuel'
                   size={18}
                   color={theme.iconColorFocused}
                 />
@@ -205,7 +235,7 @@ export default function FollowTopCard({
 
               <View style={styles.gridItem}>
                 <MaterialCommunityIcons
-                  name="thermometer"
+                  name='thermometer'
                   size={18}
                   color={theme.iconColorFocused}
                 />
@@ -222,19 +252,22 @@ export default function FollowTopCard({
             <ThemedText style={styles.sectionTitle}>Location</ThemedText>
             <View style={styles.locationRow}>
               <MaterialCommunityIcons
-                name="map-marker"
+                name='map-marker'
                 size={14}
-                color="#9ca3af"
+                color='#9ca3af'
               />
-              <ThemedText style={styles.coordText}>
-                {latestData.latitude.toFixed(6)}, {latestData.longitude.toFixed(6)}
+              <ThemedText
+                style={styles.coordText}
+                numberOfLines={2}
+                ellipsizeMode='tail'>
+                {addressText}
               </ThemedText>
             </View>
             <View style={styles.locationRow}>
               <MaterialCommunityIcons
-                name="clock-outline"
+                name='clock-outline'
                 size={14}
-                color="#9ca3af"
+                color='#9ca3af'
               />
               <ThemedText style={styles.coordText}>
                 {formatTime(latestData.time)}
@@ -242,9 +275,9 @@ export default function FollowTopCard({
             </View>
             <View style={styles.locationRow}>
               <MaterialCommunityIcons
-                name="check-circle"
+                name='check-circle'
                 size={14}
-                color="#22c55e"
+                color='#22c55e'
               />
               <ThemedText style={styles.coordText}>
                 Signal: {latestData.data_status === "A" ? "Active" : "Inactive"}
@@ -254,9 +287,7 @@ export default function FollowTopCard({
 
           {/* Tap Hint */}
           <View style={styles.hintContainer}>
-            <ThemedText style={styles.hintText}>
-              Tap to collapse
-            </ThemedText>
+            <ThemedText style={styles.hintText}>Tap to collapse</ThemedText>
           </View>
         </View>
       )}
@@ -264,14 +295,14 @@ export default function FollowTopCard({
       {/* Collapsed Hint */}
       {!isExpanded && (
         <View style={styles.collapsedHint}>
-          <ThemedText style={styles.hintText}>
-            Tap for details
-          </ThemedText>
+          <ThemedText style={styles.hintText}>Tap for details</ThemedText>
         </View>
       )}
     </TouchableOpacity>
   );
 }
+
+export default React.memo(FollowTopCard);
 
 const styles = StyleSheet.create({
   container: {
@@ -279,33 +310,51 @@ const styles = StyleSheet.create({
     top: 16,
     left: 16,
     right: 16,
-    borderRadius: 16,
+    borderRadius: 18,
     padding: 16,
+    backgroundColor: "#ffffff",
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: "rgba(15,23,42,0.06)",
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.1,
+    shadowRadius: 12,
     elevation: 8,
   },
   header: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 12,
   },
   headerLeft: {
+    flex: 1,
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
+    marginRight: 8,
   },
   vehicleName: {
+    flexShrink: 1,
     fontSize: 16,
     fontWeight: "700",
+    color: "#0f172a",
   },
   statusDot: {
     width: 8,
     height: 8,
     borderRadius: 4,
+  },
+  subtitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginTop: 6,
+    marginBottom: 12,
+  },
+  subtitleText: {
+    flex: 1,
+    fontSize: 12.5,
+    color: "#64748b",
   },
   compactStats: {
     flexDirection: "row",
@@ -370,6 +419,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   coordText: {
+    flex: 1,
     fontSize: 12,
     opacity: 0.8,
   },
