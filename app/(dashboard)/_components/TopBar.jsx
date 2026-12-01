@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Image, StyleSheet, TouchableOpacity, View } from "react-native";
 
-export function TopBar({ logoSource, unseenCount = 0, onMenuPress, onNotificationsPress }) {
+export default function TopBar({ logoSource, unseenCount = 0, onMenuPress, onNotificationsPress }) {
   return (
     <View style={styles.topNav}>
       <TouchableOpacity

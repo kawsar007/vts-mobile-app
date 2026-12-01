@@ -17,7 +17,6 @@ import {
   StyleSheet,
   Text,
   TouchableOpacity,
-  useColorScheme,
   View
 } from "react-native";
 import MapView, { Marker, PROVIDER_GOOGLE } from "react-native-maps";
@@ -59,8 +58,6 @@ const formatAddress = (result) => {
   if (!result) return null;
   const { name, street, district, city, subregion, region, country } =
     result;
-  // Build a short, readable address from whichever parts the platform
-  // geocoder actually returned (coverage varies by area/country).
   const parts = [
     street || name,
     district,
@@ -68,15 +65,13 @@ const formatAddress = (result) => {
     region,
     country,
   ].filter(Boolean);
-  // De-dupe consecutive identical parts (e.g. city === subregion)
   const deduped = parts.filter((p, i) => p !== parts[i - 1]);
   return deduped.length ? deduped.join(", ") : null;
 };
 
 // Memoized marker visual so a poll tick that doesn't change a vehicle's
 // position/engine state does not force react-native-maps to tear down and
-// re-create that marker's native view. This is what keeps a large fleet
-// (hundreds of markers) from hammering the native bridge on every refresh.
+// re-create that marker's native view.
 const VehicleMarkerIcon = React.memo(function VehicleMarkerIcon({ running }) {
   return (
     <View style={styles.markerContainer}>
@@ -96,6 +91,7 @@ const VehicleMarkerIcon = React.memo(function VehicleMarkerIcon({ running }) {
         <View>
           <Image
             source={require("../../assets/img/stop-car.png")}
+            style={styles.stopBadgeImage}
             resizeMode='contain'
             fadeDuration={0}
           />
@@ -104,28 +100,6 @@ const VehicleMarkerIcon = React.memo(function VehicleMarkerIcon({ running }) {
     </View>
   );
 });
-// const VehicleMarkerIcon = React.memo(function VehicleMarkerIcon({ running }) {
-//   return (
-//     <View style={styles.markerContainer}>
-//       <View
-//         style={[
-//           styles.markerInner,
-//           // { backgroundColor: running ? "#22c55e" : "#ef4444" },
-//         ]}>
-//         <MaterialCommunityIcons
-//           name={running ? "truck-fast" : "truck"}
-//           size={20}
-//           color='#fff'
-//         />
-//       </View>
-//       {!running && (
-//         <View style={styles.stopBadge}>
-//           <MaterialCommunityIcons name='stop' size={10} color='#fff' />
-//         </View>
-//       )}
-//     </View>
-//   );
-// });
 
 export default function GoogleMap({
   showVehicles,
@@ -133,9 +107,7 @@ export default function GoogleMap({
   showHistory,
   onCloseHistory,
 }) {
-  const colorScheme = useColorScheme();
-  const theme = Colors[colorScheme] ?? Colors.light;
-  const isDark = colorScheme === "dark";
+  const theme = Colors.light;
 
   const mapRef = useRef(null);
   const [mapReady, setMapReady] = useState(false);
@@ -143,16 +115,25 @@ export default function GoogleMap({
   const [selectedVehicle, setSelectedVehicle] = useState(null);
   const [currentRegion, setCurrentRegion] = useState(null);
 
+  // Holds the full GPS record for whichever Start/End history flag was
+  // tapped, plus `label` ("Start Point"/"End Point"), `status`, and
+  // `vehicleLabel` (added by HistoryRoute). null when the popup is closed.
+  // Owned HERE, not inside HistoryRoute: HistoryRoute is rendered as a
+  // child of <MapView>, and MapView's native view only accepts
+  // map-primitive children (Marker/Polyline/etc.) — mounting a <Modal>
+  // there crashes the native map. The popup has to live outside MapView,
+  // same as the Vehicle/VehiclesList/History modals below.
+  const [selectedHistoryPoint, setSelectedHistoryPoint] = useState(null);
+
   // Reverse geocoding for the Location Details section of the vehicle
-  // modal: { address, loading, error }. Resolved from the selected
-  // vehicle's own coordinates, not from all vehicles on the map, so this
-  // never scales with fleet size.
+  // modal: { address, loading, error }.
   const [addressState, setAddressState] = useState({
     address: null,
     loading: false,
     error: false,
   });
-  const locationPermissionRef = useRef(null); // caches the permission check across opens
+  const locationPermissionRef = useRef(null);
+  const regionChangeTimeoutRef = useRef(null);
 
   // History states
   const [selectedPlate, setSelectedPlate] = useState("");
@@ -176,10 +157,6 @@ export default function GoogleMap({
     isHistoryActive,
   } = useVehicleHistory();
 
-  console.log("History:--->", history);
-  console.log("Fetching History:--->", fetchHistory)
-
-
   // Follow feature
   const {
     followingVehicle,
@@ -199,36 +176,23 @@ export default function GoogleMap({
     [],
   );
 
-  // Safe number parsing helper
   const isEngineRunning = useCallback((engine) => {
     if (engine === null || engine === undefined) return false;
     return Number(engine) === 1;
   }, []);
 
-  // ROOT CAUSE FIX #1
-  // `locations` can contain more than one record for the same vehicle
-  // (e.g. an in-flight poll result overlapping a new one, or the backend
-  // emitting a stale + fresh row for the same plate before the hook settles).
-  // Rendering two <Marker> siblings with the IDENTICAL `key` inside a
-  // react-native-maps <MapView> is what crashes the native layer once the
-  // fleet is large enough for this to actually happen during a render pass:
-  // the native view manager (especially on Android) throws trying to
-  // add/update a marker view it believes already exists under that key/tag,
-  // producing a hard native crash rather than a JS warning.
-  // De-duplicating by vehicle id BEFORE anything downstream touches the
-  // data guarantees every <Marker key=...> in this tree is unique.
+  // De-duplicate live locations by vehicle id before anything downstream
+  // touches the data, so every <Marker key=...> is guaranteed unique
+  // (prevents the native-layer crash from duplicate marker keys).
   const dedupedLocations = useMemo(() => {
     const byVehicle = new Map();
     for (const loc of locations) {
       if (!loc || loc.vehicle === undefined || loc.vehicle === null) continue;
-      // last value wins, so the freshest record for a plate is kept
       byVehicle.set(loc.vehicle, loc);
     }
     return Array.from(byVehicle.values());
   }, [locations]);
 
-  // FIX: Memoize valid coordinates (now sourced from the deduped list so
-  // the marker list, the "on map" stats, and fitToCoordinates all agree)
   const validLocations = useMemo(() => {
     return dedupedLocations.filter((l) => {
       const lat = parseFloat(l.latitude);
@@ -277,10 +241,6 @@ export default function GoogleMap({
   }, [isFollowing, isHistoryActive, locations.length]);
 
   // Settle markers after the initial batch mounts.
-  // (Depends on validLocations.length rather than the whole `locations`
-  // array reference, so this effect doesn't re-run on every single poll
-  // tick just because the hook handed back a new array instance with the
-  // same vehicles in it — one more source of needless marker churn removed.)
   useEffect(() => {
     if (validLocations.length && mapReady) {
       const t = setTimeout(() => setMarkersRendered(true), 1000);
@@ -290,8 +250,6 @@ export default function GoogleMap({
 
   // Reverse geocode the selected vehicle's coordinates into a readable
   // address whenever the vehicle modal opens (or the vehicle picked changes).
-  // Cancellation-safe via `cancelled` so a fast close/reopen can't let a
-  // stale response overwrite a newer one.
   useEffect(() => {
     if (!selectedVehicle) {
       setAddressState({ address: null, loading: false, error: false });
@@ -352,7 +310,6 @@ export default function GoogleMap({
     };
   }, [selectedVehicle?.vehicle, selectedVehicle?.latitude, selectedVehicle?.longitude]);
 
-  // Memoized helpers
   const getVehicleDetails = useCallback(
     (plate) => vehicles.find((v) => v.number_plate === plate),
     [vehicles],
@@ -388,9 +345,6 @@ export default function GoogleMap({
     [startFollowing],
   );
 
-  // Memoized marker rendering (now reads from the de-duplicated,
-  // already-validated list, so there is no second parseFloat/NaN check
-  // disagreeing with validLocations)
   const renderMarker = useCallback(
     (loc) => {
       const lat = parseFloat(loc.latitude);
@@ -413,12 +367,26 @@ export default function GoogleMap({
     [markersRendered, getVehicleDetails, isEngineRunning],
   );
 
-  // Handle region changes
   const handleRegionChangeComplete = useCallback((region) => {
-    setCurrentRegion(region);
+    if (regionChangeTimeoutRef.current) {
+      clearTimeout(regionChangeTimeoutRef.current);
+    }
+    regionChangeTimeoutRef.current = setTimeout(() => {
+      setCurrentRegion(region);
+    }, 120);
   }, []);
 
-  // Memoized stats
+
+  // Add this cleanup effect alongside your other useEffects, so the pending
+  // timeout can't fire (and call setState) after the screen unmounts:
+  useEffect(() => {
+    return () => {
+      if (regionChangeTimeoutRef.current) {
+        clearTimeout(regionChangeTimeoutRef.current);
+      }
+    };
+  }, []);
+
   const stats = useMemo(() => {
     const running = validLocations.filter((l) =>
       isEngineRunning(l.engine),
@@ -427,16 +395,6 @@ export default function GoogleMap({
     return { running, stopped };
   }, [validLocations, isEngineRunning]);
 
-  // ROOT CAUSE FIX #2
-  // `followPath` (and `history`) are only safe to hand to native map
-  // children (<FollowPath>/<Polyline>, <HistoryRoute>) and to `.length`
-  // checks once they're guaranteed to be arrays. If useVehicleFollow /
-  // useVehicleHistory ever initialize these as `null`/`undefined` (e.g.
-  // before the first path point arrives after `startFollowing` is called),
-  // `followPath.length` or handing `undefined` coordinates to a native
-  // Polyline throws and crashes the screen. Defaulting defensively here
-  // costs nothing and can't change behavior when the hooks already return
-  // arrays.
   const safeFollowPath = Array.isArray(followPath) ? followPath : [];
   const safeHistory = Array.isArray(history) ? history : [];
 
@@ -470,6 +428,8 @@ export default function GoogleMap({
           mapRef={mapRef}
           isHistoryActive={isHistoryActive}
           currentRegion={currentRegion}
+          onPointPress={setSelectedHistoryPoint}
+          vehicleLabel={selectedPlate}
         />
         <FollowPath path={safeFollowPath} isActive={isFollowing} />
       </MapView>
@@ -486,7 +446,7 @@ export default function GoogleMap({
         <FollowTopCard
           followingVehicle={followingVehicle}
           followPath={safeFollowPath}
-          isDark={isDark}
+          isDark={false}
           theme={theme}
           formatTime={formatTime}
         />
@@ -495,12 +455,8 @@ export default function GoogleMap({
           style={[
             styles.topCard,
             {
-              backgroundColor: isDark
-                ? "rgba(23, 23, 26, 0.72)"
-                : "rgba(255, 255, 255, 0.78)",
-              borderColor: isDark
-                ? "rgba(255,255,255,0.08)"
-                : "rgba(15,23,42,0.06)",
+              backgroundColor: "rgba(255, 255, 255, 0.78)",
+              borderColor: "rgba(15,23,42,0.06)",
             },
           ]}>
           <View style={styles.topCardRow}>
@@ -530,11 +486,7 @@ export default function GoogleMap({
                   styles.statIconWrap,
                   { backgroundColor: tint("#22c55e") },
                 ]}>
-                <MaterialCommunityIcons
-                  name='engine'
-                  size={15}
-                  color='#22c55e'
-                />
+                <MaterialCommunityIcons name='engine' size={15} color='#22c55e' />
               </View>
               <ThemedText style={styles.statValue}>{stats.running}</ThemedText>
               <ThemedText style={styles.statLabel}>RUNNING</ThemedText>
@@ -596,11 +548,7 @@ export default function GoogleMap({
             style={StyleSheet.absoluteFillObject}
             onPress={() => setSelectedVehicle(null)}
           />
-          <View
-            style={[
-              styles.modalContent,
-              { backgroundColor: isDark ? "#1a1a1a" : "#fff" },
-            ]}>
+          <View style={[styles.modalContent, { backgroundColor: "#fff" }]}>
             <View style={styles.modalHeader}>
               <View style={styles.modalTitleContainer}>
                 <MaterialCommunityIcons
@@ -617,11 +565,7 @@ export default function GoogleMap({
                 </ThemedText>
               </View>
               <TouchableOpacity onPress={() => setSelectedVehicle(null)}>
-                <Ionicons
-                  name='close'
-                  size={24}
-                  color={isDark ? "#fff" : "#000"}
-                />
+                <Ionicons name='close' size={24} color='#000' />
               </TouchableOpacity>
             </View>
 
@@ -650,25 +594,25 @@ export default function GoogleMap({
                   icon='car-info'
                   label='Model'
                   value={selectedVehicle?.model || "N/A"}
-                  isDark={isDark}
+                  isDark={false}
                 />
                 <InfoRow
                   icon='car-cog'
                   label='Type'
                   value={selectedVehicle?.vehicle_type || "N/A"}
-                  isDark={isDark}
+                  isDark={false}
                 />
                 <InfoRow
                   icon='account'
                   label='Driver'
                   value={selectedVehicle?.driver_name || "Not Assigned"}
-                  isDark={isDark}
+                  isDark={false}
                 />
                 <InfoRow
                   icon='account-tie'
                   label='Owner'
                   value={selectedVehicle?.owner_name || "N/A"}
-                  isDark={isDark}
+                  isDark={false}
                 />
               </View>
 
@@ -677,19 +621,11 @@ export default function GoogleMap({
                   Location Details
                 </ThemedText>
 
-                {/* Reverse-geocoded, human-readable address. Loading and
-                    failure states are shown inline rather than blocking the
-                    rest of the modal, since the raw coordinates below still
-                    work regardless of geocoder availability. */}
                 <View style={styles.addressRow}>
                   <View
                     style={[
                       styles.addressIconWrap,
-                      {
-                        backgroundColor: isDark
-                          ? "rgba(255,255,255,0.08)"
-                          : "rgba(15,23,42,0.06)",
-                      },
+                      { backgroundColor: "rgba(15,23,42,0.06)" },
                     ]}>
                     <MaterialCommunityIcons
                       name='map-marker-radius'
@@ -732,19 +668,19 @@ export default function GoogleMap({
                       ).toFixed(5)}`
                       : "N/A"
                   }
-                  isDark={isDark}
+                  isDark={false}
                 />
                 <InfoRow
                   icon='speedometer'
                   label='Speed'
                   value={`${selectedVehicle?.speed || 0} km/h`}
-                  isDark={isDark}
+                  isDark={false}
                 />
                 <InfoRow
                   icon='clock-outline'
                   label='Last Update'
                   value={formatTime(selectedVehicle?.time)}
-                  isDark={isDark}
+                  isDark={false}
                 />
               </View>
 
@@ -756,25 +692,25 @@ export default function GoogleMap({
                   icon='battery'
                   label='Battery'
                   value={`${selectedVehicle?.batt_level || 0}%`}
-                  isDark={isDark}
+                  isDark={false}
                 />
                 <InfoRow
                   icon='signal'
                   label='Network'
                   value={`${selectedVehicle?.network_strength || 0}%`}
-                  isDark={isDark}
+                  isDark={false}
                 />
                 <InfoRow
                   icon='satellite-variant'
                   label='Satellites'
                   value={selectedVehicle?.satellite || 0}
-                  isDark={isDark}
+                  isDark={false}
                 />
                 <InfoRow
                   icon='air-conditioner'
                   label='AC Status'
                   value={selectedVehicle?.ac === 1 ? "On" : "Off"}
-                  isDark={isDark}
+                  isDark={false}
                 />
               </View>
             </ScrollView>
@@ -793,17 +729,13 @@ export default function GoogleMap({
             style={StyleSheet.absoluteFillObject}
             onPress={onCloseVehicles}
           />
-          <View
-            style={[
-              styles.modalContent,
-              { backgroundColor: isDark ? "#1a1a1a" : "#fff" },
-            ]}>
+          <View style={[styles.modalContent, { backgroundColor: "#fff" }]}>
             <VehicleListModal
               vehicles={vehicles}
               locations={validLocations}
               onClose={onCloseVehicles}
               mapRef={mapRef}
-              isDark={isDark}
+              isDark={false}
               followingVehicle={followingVehicle}
               onToggleFollow={handleToggleFollow}
             />
@@ -822,11 +754,7 @@ export default function GoogleMap({
             style={StyleSheet.absoluteFillObject}
             onPress={onCloseHistory}
           />
-          <View
-            style={[
-              styles.modalContent,
-              { backgroundColor: isDark ? "#1a1a1a" : "#fff" },
-            ]}>
+          <View style={[styles.modalContent, { backgroundColor: "#fff" }]}>
             <HistoryModal
               vehicles={vehicles}
               selectedPlate={selectedPlate}
@@ -839,8 +767,92 @@ export default function GoogleMap({
               onSubmit={handleFetchHistory}
               onClear={clearHistory}
               onClose={onCloseHistory}
-              isDark={isDark}
+              isDark={false}
             />
+          </View>
+        </View>
+      </Modal>
+
+      {/* History Point Info Modal (Start/End flag tap) */}
+      <Modal
+        visible={!!selectedHistoryPoint}
+        transparent
+        animationType='slide'
+        onRequestClose={() => setSelectedHistoryPoint(null)}>
+        <View style={styles.modalOverlay}>
+          <TouchableOpacity
+            style={StyleSheet.absoluteFillObject}
+            onPress={() => setSelectedHistoryPoint(null)}
+          />
+          <View style={[styles.modalContent, { backgroundColor: "#fff" }]}>
+            <View style={styles.modalHeader}>
+              <View style={styles.modalTitleContainer}>
+                <MaterialCommunityIcons
+                  name={
+                    selectedHistoryPoint?.label === "Start Point"
+                      ? "flag"
+                      : "flag-checkered"
+                  }
+                  size={22}
+                  color={
+                    selectedHistoryPoint?.label === "Start Point"
+                      ? "#22c55e"
+                      : "#ef4444"
+                  }
+                />
+                <ThemedText style={styles.modalTitle}>
+                  {selectedHistoryPoint?.label}
+                </ThemedText>
+              </View>
+              <TouchableOpacity onPress={() => setSelectedHistoryPoint(null)}>
+                <Ionicons name='close' size={24} color='#000' />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView style={styles.modalScroll}>
+              <View style={styles.infoSection}>
+                <InfoRow
+                  icon='car-info'
+                  label='Vehicle'
+                  value={selectedHistoryPoint?.vehicleLabel || "N/A"}
+                  isDark={false}
+                />
+                <InfoRow
+                  icon='clock-outline'
+                  label='Time'
+                  value={formatTime(selectedHistoryPoint?.time)}
+                  isDark={false}
+                />
+                <InfoRow
+                  icon={
+                    selectedHistoryPoint?.status === "Running"
+                      ? "truck-fast"
+                      : "truck"
+                  }
+                  label='Status'
+                  value={selectedHistoryPoint?.status || "N/A"}
+                  isDark={false}
+                />
+                <InfoRow
+                  icon='speedometer'
+                  label='Speed'
+                  value={`${selectedHistoryPoint?.speed || 0} km/h`}
+                  isDark={false}
+                />
+                <InfoRow
+                  icon='crosshairs-gps'
+                  label='Coordinates'
+                  value={
+                    selectedHistoryPoint
+                      ? `${Number(selectedHistoryPoint.lat).toFixed(5)}, ${Number(
+                        selectedHistoryPoint.lng,
+                      ).toFixed(5)}`
+                      : "N/A"
+                  }
+                  isDark={false}
+                />
+              </View>
+            </ScrollView>
           </View>
         </View>
       </Modal>
@@ -867,9 +879,6 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     paddingVertical: 10,
     paddingHorizontal: 12,
-    // A subtle shadow instead of the previous heavy one keeps the card
-    // feeling like a light overlay rather than a solid panel sitting on
-    // top of the map.
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.08,
@@ -1016,6 +1025,8 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     justifyContent: "center",
     alignItems: "center",
+    // borderWidth: 3,
+    // borderColor: "#fff",
     shadowColor: "#000",
     shadowOpacity: 0.3,
     shadowRadius: 4,
@@ -1025,8 +1036,21 @@ const styles = StyleSheet.create({
     width: 34,
     height: 34,
   },
-   markerImage: {
-    width: 34,
-    height: 34,
+  // stopBadge: {
+  //   position: "absolute",
+  //   top: -4,
+  //   right: -4,
+  //   width: 18,
+  //   height: 18,
+  //   borderRadius: 9,
+  //   backgroundColor: "#ef4444",
+  //   justifyContent: "center",
+  //   alignItems: "center",
+  //   borderWidth: 2,
+  //   borderColor: "#fff",
+  // },
+  stopBadgeImage: {
+    width: 10,
+    height: 10,
   },
 });

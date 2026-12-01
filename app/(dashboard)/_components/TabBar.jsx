@@ -16,7 +16,7 @@ const TABS = [
  * Bottom tab bar. `activeTab` is one of the TABS keys ("map" | "history" | "vehicles"),
  * `onTabPress` is called with that key when a tab is tapped.
  */
-export function TabBar({ activeTab, onTabPress }) {
+export default function TabBar({ activeTab, onTabPress }) {
   return (
     <View style={styles.tabBar}>
       {TABS.map((tab) => (
@@ -32,6 +32,7 @@ export function TabBar({ activeTab, onTabPress }) {
     </View>
   );
 }
+
 
 const TabButton = ({ icon, label, active, onPress, isFontAwesome }) => (
   <TouchableOpacity style={styles.tabButton} onPress={onPress} activeOpacity={0.7}>
@@ -53,6 +54,8 @@ const TabButton = ({ icon, label, active, onPress, isFontAwesome }) => (
     <Text style={[styles.tabLabel, active && styles.tabLabelActive]}>{label}</Text>
   </TouchableOpacity>
 );
+
+
 
 const styles = StyleSheet.create({
   tabBar: {

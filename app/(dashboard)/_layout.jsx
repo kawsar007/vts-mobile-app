@@ -5,12 +5,10 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import UserOnly from "../../components/auth/UserOnly";
 import { NotificationDrawer } from "../../components/layout/NotificationDrawer";
 import { SideNavigationDrawer } from "../../components/layout/SideNavDrawer";
-// import { TabBar } from "../../components/layout/TabBar";
-// import { TopBar } from "../../components/layout/TopBar";
 import { useNotifications } from "../../hooks/useNotification";
 import { useUser } from "../../hooks/useUser";
-import { TabBar } from "./_components/TabBar";
-import { TopBar } from "./_components/TopBar";
+import TabBar from "./_components/TabBar";
+import TopBar from "./_components/TopBar";
 import GoogleMap from "./map";
 
 const { width } = Dimensions.get("window");
