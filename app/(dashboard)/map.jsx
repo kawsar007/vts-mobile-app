@@ -1,6 +1,5 @@
 // app/(dashboard)/map.js
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
-import * as Location from "expo-location";
 import React, {
   useCallback,
   useEffect,
@@ -23,6 +22,7 @@ import MapView, { Marker, PROVIDER_GOOGLE } from "react-native-maps";
 import ThemedText from "../../components/ThemedText";
 import ThemedView from "../../components/ThemedView";
 import { Colors } from "../../constants/Colors";
+import { useReverseGeocoding } from "../../hooks/useReverseGeocode";
 import { useVehicleFollow } from "../../hooks/useVehicleFollow";
 import { useVehicleHistory } from "../../hooks/useVehicleHistory";
 import { useVehicleLocations } from "../../hooks/useVehicleLocations";
@@ -36,15 +36,6 @@ import VehicleListModal from "./_components/VehicleListModal";
 
 const { height } = Dimensions.get("window");
 
-// Module-level (outside the component, so it survives re-renders and
-// remounts of this screen) cache for reverse-geocoding results. Keyed by
-// coordinates rounded to ~11m precision so nearby re-reads of the same
-// vehicle don't re-hit the geocoder, and so re-opening the same vehicle's
-// modal is instant on the second look.
-const addressCache = new Map();
-const addressCacheKey = (lat, lng) =>
-  `${lat.toFixed(4)},${lng.toFixed(4)}`;
-
 // Builds a soft, low-opacity tint behind a stat icon. Only tries to append
 // an alpha suffix when `color` is a plain 6-digit hex (the normal case for
 // theme/icon colors here); anything else (named color, rgba(...), etc.)
@@ -53,21 +44,6 @@ const tint = (color, hexAlpha = "1F", fallback = "rgba(100,116,139,0.12)") =>
   typeof color === "string" && /^#[0-9a-fA-F]{6}$/.test(color)
     ? `${color}${hexAlpha}`
     : fallback;
-
-const formatAddress = (result) => {
-  if (!result) return null;
-  const { name, street, district, city, subregion, region, country } =
-    result;
-  const parts = [
-    street || name,
-    district,
-    city || subregion,
-    region,
-    country,
-  ].filter(Boolean);
-  const deduped = parts.filter((p, i) => p !== parts[i - 1]);
-  return deduped.length ? deduped.join(", ") : null;
-};
 
 // Memoized marker visual so a poll tick that doesn't change a vehicle's
 // position/engine state does not force react-native-maps to tear down and
@@ -126,13 +102,14 @@ export default function GoogleMap({
   const [selectedHistoryPoint, setSelectedHistoryPoint] = useState(null);
 
   // Reverse geocoding for the Location Details section of the vehicle
-  // modal: { address, loading, error }.
-  const [addressState, setAddressState] = useState({
-    address: null,
-    loading: false,
-    error: false,
-  });
-  const locationPermissionRef = useRef(null);
+  // modal is now owned entirely by this hook — map.js no longer contains
+  // any geocoding cache, permission-check, or API-call logic itself.
+  const {
+    addressBn: vehicleAddressBn,
+    loading: vehicleAddressLoading,
+    error: vehicleAddressError,
+  } = useReverseGeocoding(selectedVehicle?.latitude, selectedVehicle?.longitude);
+
   const regionChangeTimeoutRef = useRef(null);
 
   // History states
@@ -248,68 +225,6 @@ export default function GoogleMap({
     }
   }, [validLocations.length, mapReady]);
 
-  // Reverse geocode the selected vehicle's coordinates into a readable
-  // address whenever the vehicle modal opens (or the vehicle picked changes).
-  useEffect(() => {
-    if (!selectedVehicle) {
-      setAddressState({ address: null, loading: false, error: false });
-      return;
-    }
-
-    const lat = parseFloat(selectedVehicle.latitude);
-    const lng = parseFloat(selectedVehicle.longitude);
-    if (isNaN(lat) || isNaN(lng) || (lat === 0 && lng === 0)) {
-      setAddressState({ address: null, loading: false, error: false });
-      return;
-    }
-
-    const key = addressCacheKey(lat, lng);
-    const cached = addressCache.get(key);
-    if (cached) {
-      setAddressState({ address: cached, loading: false, error: false });
-      return;
-    }
-
-    let cancelled = false;
-    setAddressState({ address: null, loading: true, error: false });
-
-    (async () => {
-      try {
-        if (locationPermissionRef.current === null) {
-          const { status } =
-            await Location.requestForegroundPermissionsAsync();
-          locationPermissionRef.current = status === "granted";
-        }
-        if (!locationPermissionRef.current) {
-          if (!cancelled)
-            setAddressState({ address: null, loading: false, error: true });
-          return;
-        }
-
-        const results = await Location.reverseGeocodeAsync({
-          latitude: lat,
-          longitude: lng,
-        });
-        const formatted = formatAddress(results?.[0]);
-
-        if (formatted) addressCache.set(key, formatted);
-        if (!cancelled)
-          setAddressState({
-            address: formatted,
-            loading: false,
-            error: !formatted,
-          });
-      } catch {
-        if (!cancelled)
-          setAddressState({ address: null, loading: false, error: true });
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [selectedVehicle?.vehicle, selectedVehicle?.latitude, selectedVehicle?.longitude]);
-
   const getVehicleDetails = useCallback(
     (plate) => vehicles.find((v) => v.number_plate === plate),
     [vehicles],
@@ -376,9 +291,6 @@ export default function GoogleMap({
     }, 120);
   }, []);
 
-
-  // Add this cleanup effect alongside your other useEffects, so the pending
-  // timeout can't fire (and call setState) after the screen unmounts:
   useEffect(() => {
     return () => {
       if (regionChangeTimeoutRef.current) {
@@ -621,6 +533,12 @@ export default function GoogleMap({
                   Location Details
                 </ThemedText>
 
+                {/* Reverse-geocoded, human-readable address — resolved by
+                    the useReverseGeocoding hook, not by any logic in this
+                    component. Loading and failure states are shown inline
+                    rather than blocking the rest of the modal, since the
+                    raw coordinates below still work regardless of
+                    geocoder availability. */}
                 <View style={styles.addressRow}>
                   <View
                     style={[
@@ -637,7 +555,7 @@ export default function GoogleMap({
                     <ThemedText style={styles.addressLabel}>
                       Address
                     </ThemedText>
-                    {addressState.loading ? (
+                    {vehicleAddressLoading ? (
                       <View style={styles.addressLoadingRow}>
                         <ActivityIndicator
                           size='small'
@@ -649,8 +567,8 @@ export default function GoogleMap({
                       </View>
                     ) : (
                       <ThemedText style={styles.addressValue} numberOfLines={3}>
-                        {addressState.address ||
-                          (addressState.error
+                        {vehicleAddressBn ||
+                          (vehicleAddressError
                             ? "Address unavailable"
                             : "N/A")}
                       </ThemedText>

@@ -1,35 +1,51 @@
-import { useEffect, useState } from "react";
+// hooks/useReverseGeocoding.js
+//
+// Mobile (React Native / Expo) reverse-geocoding hook. Named to match the
+// web app's `useReverseGeocoding` hook for consistency across the two
+// codebases, but the implementation is necessarily different:
+//
+// The web hook calls `window.google.maps.Geocoder()`, a browser-only
+// object that is part of the Google Maps JavaScript API — it only exists
+// because a <script> tag loads it into `window` in a browser. React
+// Native has no `window` and runs no browser engine, so that object is
+// never defined here; importing/running the web hook as-is in this app
+// would throw immediately.
+//
+// This hook does the equivalent job using `expo-location`'s native
+// reverse geocoding instead, which is the mobile-native counterpart. The
+// cache shape and `{ address, loading, error }` return convention mirror
+// the web hook's style on purpose, so both hooks are easy to reason about
+// side by side — only the underlying platform API differs, because it
+// has to.
+import * as Location from "expo-location";
+import { useEffect, useRef, useState } from "react";
 
-// Module-level cache shared by every component using this hook:
-// the same coordinates are only geocoded once per language.
+// Module-level (outside the hook, so it survives re-renders and remounts
+// of whatever screen uses it) cache for reverse-geocoding results. Keyed
+// by coordinates rounded to ~11m precision so nearby re-reads of the same
+// vehicle don't re-hit the geocoder, and so re-opening the same vehicle's
+// modal is instant on the second look. Stores both the English and Bangla
+// formatted strings together, since both are derived from the same single
+// expo-location call — no extra network request is needed for Bangla.
 const addressCache = new Map();
+const addressCacheKey = (lat, lng) => `${lat.toFixed(4)},${lng.toFixed(4)}`;
 
-// Google address component types, smallest area first
-const ADDRESS_PARTS = [
-  "route",
-  "neighborhood",
-  "sublocality_level_2",
-  "sublocality_level_1",
-  "sublocality",
-  "administrative_area_level_3",
-  "locality",
-  "administrative_area_level_2",
-  "administrative_area_level_1",
-  "postal_code",
-  "country",
-];
-
-const PLUS_CODE_PREFIX = /^[A-Z0-9]{4,8}\+[A-Z0-9]*,?\s*/;
-
-// ---- Bangla place-name fallback ---------------------------------------
-// Google's `language: "bn"` geocoding translates most components, but for
-// some component types (sublocality/neighborhood names, and the
-// "<Name> District" / "<Name> Division" labels) its own localized data is
-// incomplete and it silently falls back to English. These are small,
-// static, well-known lists (Bangladesh's divisions, major districts, and
-// common Dhaka-metro area names) used only to fill in what Google left in
-// English — never to override what Google already localized. Purely
-// local: no extra network calls. Extend the maps as new gaps are found.
+// ---- Bangla place-name support ------------------------------------------
+// expo-location's reverseGeocodeAsync wraps the OS's own geocoder
+// (CLGeocoder on iOS, Geocoder on Android), which has no per-call language
+// parameter — unlike the web app's Google Geocoder, which can be asked for
+// `language: "bn"` directly. Forcing mobile to go through Google's
+// Geocoding REST API instead (the only way to get an explicit `language`
+// param there) would mean a new network call and a new API key
+// requirement, which this change intentionally avoids.
+//
+// Instead, the same single expo-location result already being fetched is
+// run through a local, offline translation layer: these are small, static,
+// well-known lists (Bangladesh's divisions, major districts, and common
+// Dhaka-metro area names), mirroring the same maps and জেলা/বিভাগ
+// suffixing convention already used by the web app's useReverseGeocoding
+// hook. No network calls, no new permissions — purely string mapping over
+// data already on hand. Extend the maps as new gaps are found.
 const BN_DIVISIONS = {
   Dhaka: "ঢাকা",
   Chattogram: "চট্টগ্রাম",
@@ -83,7 +99,7 @@ const BN_DISTRICTS = {
 };
 
 // Common Dhaka-metro sublocality / thana / neighborhood names. Not
-// exhaustive — anything missing just falls back to Google's own value.
+// exhaustive — anything missing just falls back to the original value.
 const BN_AREAS = {
   Gulshan: "গুলশান",
   Banani: "বনানী",
@@ -126,176 +142,183 @@ const toBnDigits = (value) =>
 
 const hasBengaliScript = (value) => /[ঀ-৿]/.test(value);
 
-// Patches a single address component's value for Bangla display. Leaves
-// anything Google already localized (or anything we don't recognize)
-// untouched aside from digit transliteration.
-const toBanglaComponent = (value, types) => {
+// expo-location's result gives the division/district name directly in
+// `region`/`subregion` (no " District"/" Division" suffix the way Google's
+// address_components sometimes do) — so these attach the জেলা/বিভাগ suffix
+// themselves rather than stripping one first.
+const translateDivision = (value) => {
   if (!value) return value;
-  const withBnDigits = toBnDigits(value);
-
-  if (types.includes("postal_code")) return withBnDigits;
-  if (hasBengaliScript(value)) return withBnDigits;
-  if (value === "Bangladesh") return "বাংলাদেশ";
-
-  const districtMatch = value.match(/^(.+?)\s+District$/i);
-  if (districtMatch && BN_DISTRICTS[districtMatch[1]]) {
-    return `${BN_DISTRICTS[districtMatch[1]]} জেলা`;
-  }
-  const divisionMatch = value.match(/^(.+?)\s+Division$/i);
-  if (divisionMatch && BN_DIVISIONS[divisionMatch[1]]) {
-    return `${BN_DIVISIONS[divisionMatch[1]]} বিভাগ`;
-  }
-
-  return (
-    BN_AREAS[value] || BN_DISTRICTS[value] || BN_DIVISIONS[value] || withBnDigits
-  );
+  if (hasBengaliScript(value)) return toBnDigits(value);
+  const name = BN_DIVISIONS[value];
+  return name ? `${name} বিভাগ` : value;
 };
 
-// Combine components from ALL results (most specific result first wins),
-// skipping any that are missing, e.g. "Road 25, Rupnagar, Dhaka, ..., Bangladesh"
-// `language` only changes behavior for "bn" (fills Google's translation
-// gaps); the default "en" path is exactly as before.
-const buildDetailedAddress = (results, language = "en") => {
-  const found = {};
-  results.forEach((result) => {
-    (result.address_components || []).forEach((component) => {
-      component.types.forEach((type) => {
-        if (!found[type]) {
-          found[type] =
-            language === "bn"
-              ? toBanglaComponent(component.long_name, component.types)
-              : component.long_name;
-        }
-      });
-    });
-  });
-
-  const parts = [];
-  ADDRESS_PARTS.forEach((type) => {
-    const value = found[type];
-    if (value && !parts.includes(value)) parts.push(value);
-  });
-  return parts.join(", ");
+const translateDistrict = (value) => {
+  if (!value) return value;
+  if (hasBengaliScript(value)) return toBnDigits(value);
+  const name = BN_DISTRICTS[value];
+  return name ? `${name} জেলা` : value;
 };
 
-// Runs one geocode request in the given language and resolves to a detailed address string.
-const geocodeIn = (lat, lng, language) =>
-  new Promise((resolve, reject) => {
-    new window.google.maps.Geocoder().geocode(
-      { location: { lat, lng }, language },
-      (results, geocodeStatus) => {
-        if (geocodeStatus === "OK" && results?.[0]) {
-          const detailed =
-            buildDetailedAddress(results, language) ||
-            (() => {
-              const fallback = (results[0].formatted_address || "").replace(
-                PLUS_CODE_PREFIX,
-                "",
-              );
-              return language === "bn" ? toBnDigits(fallback) : fallback;
-            })();
-          resolve(detailed);
-        } else {
-          reject(geocodeStatus);
-        }
-      },
-    );
-  });
+const translateArea = (value) => {
+  if (!value) return value;
+  if (hasBengaliScript(value)) return toBnDigits(value);
+  return BN_AREAS[value] || BN_DISTRICTS[value] || BN_DIVISIONS[value] || value;
+};
+
+const translateCountry = (value) => {
+  if (!value) return value;
+  if (hasBengaliScript(value)) return value;
+  return value === "Bangladesh" ? "বাংলাদেশ" : value;
+};
+
+const formatAddress = (result) => {
+  if (!result) return null;
+  const { name, street, district, city, subregion, region, country } =
+    result;
+  // Build a short, readable address from whichever parts the platform
+  // geocoder actually returned (coverage varies by area/country).
+  const parts = [
+    street || name,
+    district,
+    city || subregion,
+    region,
+    country,
+  ].filter(Boolean);
+  // De-dupe consecutive identical parts (e.g. city === subregion)
+  const deduped = parts.filter((p, i) => p !== parts[i - 1]);
+  return deduped.length ? deduped.join(", ") : null;
+};
+
+// Same shape/ordering as formatAddress, with each part translated to
+// Bangla. Keeps city and subregion as separate parts (rather than
+// collapsing them like formatAddress does) so a district name isn't lost
+// when a city is also present — matching the richer example address
+// format (area, area, city, district জেলা, division বিভাগ, postal code,
+// country).
+const formatAddressBn = (result) => {
+  if (!result) return null;
+  const { name, street, district, city, subregion, region, country, postalCode } =
+    result;
+  const parts = [
+    translateArea(street || name),
+    translateArea(district),
+    translateArea(city),
+    translateDistrict(subregion),
+    translateDivision(region),
+    postalCode ? toBnDigits(postalCode) : null,
+    translateCountry(country),
+  ].filter(Boolean);
+  const deduped = parts.filter((p, i) => p !== parts[i - 1]);
+  return deduped.length ? deduped.join(", ") : null;
+};
 
 /**
- * Reverse geocodes a coordinate pair with the Google Maps Geocoder.
- * Returns both the English address (unchanged behavior) and a Bangla
- * translation of the same address, fetched in parallel.
+ * Reverse-geocodes a coordinate pair into a short, readable address using
+ * expo-location's native geocoder. Returns both an English address
+ * (unchanged behavior) and a Bangla-formatted version of the same address,
+ * derived locally from the same single geocode call — no extra API calls.
  *
- * @param {number|string} latitude
- * @param {number|string} longitude
- * @param {number} precision decimals used for the cache key (default 6, same as before).
- *                           Use 5 (~1 m) for live-moving vehicles to get more cache hits.
+ * @param {number|string|undefined|null} latitude
+ * @param {number|string|undefined|null} longitude
  * @returns {{
- *   address: string|null, status: "loading"|"success"|"error",
- *   addressBn: string|null, statusBn: "loading"|"success"|"error"
+ *   address: string|null, addressBn: string|null,
+ *   loading: boolean, error: boolean
  * }}
  */
-export const useReverseGeocode = (latitude, longitude, precision = 6) => {
-  const [address, setAddress] = useState(null);
-  const [status, setStatus] = useState("loading"); // loading | success | error
-  const [addressBn, setAddressBn] = useState(null);
-  const [statusBn, setStatusBn] = useState("loading");
+export const useReverseGeocoding = (latitude, longitude) => {
+  const [state, setState] = useState({
+    address: null,
+    addressBn: null,
+    loading: false,
+    error: false,
+  });
+  const locationPermissionRef = useRef(null); // caches the permission check across opens
 
   useEffect(() => {
-    const lat = parseFloat(latitude);
-    const lng = parseFloat(longitude);
-
-    if (isNaN(lat) || isNaN(lng)) {
-      setAddress(null);
-      setStatus("error");
-      setAddressBn(null);
-      setStatusBn("error");
+    if (
+      latitude === undefined ||
+      latitude === null ||
+      longitude === undefined ||
+      longitude === null
+    ) {
+      setState({ address: null, addressBn: null, loading: false, error: false });
       return;
     }
 
-    const baseKey = `${lat.toFixed(precision)},${lng.toFixed(precision)}`;
-    const keyEn = `${baseKey}:en`;
-    const keyBn = `${baseKey}:bn`;
+    const lat = parseFloat(latitude);
+    const lng = parseFloat(longitude);
+    if (isNaN(lat) || isNaN(lng) || (lat === 0 && lng === 0)) {
+      setState({ address: null, addressBn: null, loading: false, error: false });
+      return;
+    }
 
-    if (!window.google?.maps?.Geocoder) {
-      setAddress(null);
-      setStatus("error");
-      setAddressBn(null);
-      setStatusBn("error");
+    const key = addressCacheKey(lat, lng);
+    const cached = addressCache.get(key);
+    if (cached) {
+      setState({
+        address: cached.address,
+        addressBn: cached.addressBn,
+        loading: false,
+        error: false,
+      });
       return;
     }
 
     let cancelled = false;
+    setState({ address: null, addressBn: null, loading: true, error: false });
 
-    // --- English (unchanged behavior) ---
-    if (addressCache.has(keyEn)) {
-      setAddress(addressCache.get(keyEn));
-      setStatus("success");
-    } else {
-      setAddress(null);
-      setStatus("loading");
-      geocodeIn(lat, lng, "en")
-        .then((detailed) => {
-          if (cancelled) return;
-          addressCache.set(keyEn, detailed);
-          setAddress(detailed);
-          setStatus("success");
-        })
-        .catch((geocodeStatus) => {
-          if (cancelled) return;
-          console.warn("Reverse geocoding (en) failed:", geocodeStatus);
-          setStatus("error");
-        });
-    }
+    (async () => {
+      try {
+        if (locationPermissionRef.current === null) {
+          const { status } =
+            await Location.requestForegroundPermissionsAsync();
+          locationPermissionRef.current = status === "granted";
+        }
+        if (!locationPermissionRef.current) {
+          if (!cancelled)
+            setState({
+              address: null,
+              addressBn: null,
+              loading: false,
+              error: true,
+            });
+          return;
+        }
 
-    // --- Bangla ---
-    if (addressCache.has(keyBn)) {
-      setAddressBn(addressCache.get(keyBn));
-      setStatusBn("success");
-    } else {
-      setAddressBn(null);
-      setStatusBn("loading");
-      geocodeIn(lat, lng, "bn")
-        .then((detailed) => {
-          if (cancelled) return;
-          addressCache.set(keyBn, detailed);
-          setAddressBn(detailed);
-          setStatusBn("success");
-        })
-        .catch((geocodeStatus) => {
-          if (cancelled) return;
-          console.warn("Reverse geocoding (bn) failed:", geocodeStatus);
-          setStatusBn("error");
+        const results = await Location.reverseGeocodeAsync({
+          latitude: lat,
+          longitude: lng,
         });
-    }
+        const result = results?.[0];
+        const formatted = formatAddress(result);
+        const formattedBn = formatAddressBn(result);
+
+        if (formatted || formattedBn) {
+          addressCache.set(key, { address: formatted, addressBn: formattedBn });
+        }
+        if (!cancelled)
+          setState({
+            address: formatted,
+            addressBn: formattedBn,
+            loading: false,
+            error: !formatted && !formattedBn,
+          });
+      } catch {
+        if (!cancelled)
+          setState({
+            address: null,
+            addressBn: null,
+            loading: false,
+            error: true,
+          });
+      }
+    })();
 
     return () => {
       cancelled = true;
     };
-  }, [latitude, longitude, precision]);
+  }, [latitude, longitude]);
 
-  return { address, status, addressBn, statusBn };
+  return state;
 };
-
-export default useReverseGeocode;
