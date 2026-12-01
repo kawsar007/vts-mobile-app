@@ -1,13 +1,13 @@
 // app/(dashboard)/_components/VehicleListModal.js
-import React from "react";
+import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import {
-  View,
+  FlatList,
+  Image,
+  StyleSheet,
   Text,
   TouchableOpacity,
-  FlatList,
-  StyleSheet,
+  View
 } from "react-native";
-import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import ThemedText from "../../../components/ThemedText";
 
 export default function VehicleListModal({
@@ -54,11 +54,21 @@ export default function VehicleListModal({
         style={styles.item}
         onPress={() => handleVehiclePress(item.number_plate)}>
         <View style={styles.info}>
-          <MaterialCommunityIcons
+          <Image
+            source={
+              isRunning
+                ? require("../../../assets/img/start-car.png")
+                : require("../../../assets/img/stop-car.png")
+            }
+            style={styles.markerImage}
+            resizeMode='contain'
+            fadeDuration={0}
+          />
+          {/* <MaterialCommunityIcons
             name={isRunning ? "truck-fast" : "truck"}
             size={26}
             color={isRunning ? "#22c55e" : "#ef4444"}
-          />
+          /> */}
           <View style={styles.texts}>
             <Text style={[styles.plate, { color: isDark ? "#fff" : "#000" }]}>
               {item.number_plate}
@@ -156,4 +166,8 @@ const styles = StyleSheet.create({
   followBtnActive: {
     backgroundColor: "#6366f1",
   },
+  markerImage: {
+    width: 34,
+    height: 34,
+  }
 });

@@ -1,7 +1,6 @@
-import React from "react";
-import { View } from "react-native";
-import { Marker, Polyline } from "react-native-maps";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { Image, StyleSheet, View } from "react-native";
+import { Marker, Polyline } from "react-native-maps";
 
 export default function FollowPath({ path, isActive }) {
   if (!isActive || path.length === 0) return null;
@@ -72,22 +71,14 @@ export default function FollowPath({ path, isActive }) {
         anchor={{ x: 0.5, y: 0.5 }}
         flat
         rotation={currentPosition.bearing || 0}>
-        <View
-          style={{
-            width: 48,
-            height: 48,
-            borderRadius: 24,
-            backgroundColor: "#6366f1",
-            justifyContent: "center",
-            alignItems: "center",
-            borderWidth: 3,
-            borderColor: "#fff",
-            shadowColor: "#000",
-            shadowOpacity: 0.3,
-            shadowRadius: 4,
-            elevation: 5,
-          }}>
-          <MaterialCommunityIcons name='truck-fast' size={24} color='#fff' />
+        <View>
+          {/* <MaterialCommunityIcons name='truck-fast' size={24} color='#fff' /> */}
+          <Image
+            source={require("../../../assets/img/start-car.png")}
+            style={styles.markerImage}
+            resizeMode='contain'
+            fadeDuration={0}
+          />
         </View>
       </Marker>
 
@@ -118,3 +109,10 @@ export default function FollowPath({ path, isActive }) {
     </>
   );
 }
+
+const styles = StyleSheet.create({
+  markerImage: {
+    width: 34,
+    height: 34,
+  }
+});
