@@ -31,6 +31,7 @@ import FollowPath from "./_components/FollowPath";
 import FollowTopCard from "./_components/FollowTopCard";
 import HistoryModal from "./_components/HistoryModal";
 import HistoryRoute from "./_components/HistoryRoute";
+import HistoryStartEndModal from "./_components/HistoryStartEndModal";
 import InfoRow from "./_components/InfoRow";
 import { TOP_BAR_HEIGHT } from "./_components/TopBar";
 import VehicleListModal from "./_components/VehicleListModal";
@@ -99,13 +100,12 @@ export default function GoogleMap({
   // Owned HERE, not inside HistoryRoute: HistoryRoute is rendered as a
   // child of <MapView>, and MapView's native view only accepts
   // map-primitive children (Marker/Polyline/etc.) — mounting a <Modal>
-  // there crashes the native map. The popup has to live outside MapView,
-  // same as the Vehicle/VehiclesList/History modals below.
+  // there crashes the native map. This state also feeds HistoryPointModal
+  // (which renders the actual popup, outside MapView) via its `point` prop.
   const [selectedHistoryPoint, setSelectedHistoryPoint] = useState(null);
 
-  // Reverse geocoding for the Location Details section of the vehicle
-  // modal is now owned entirely by this hook — map.js no longer contains
-  // any geocoding cache, permission-check, or API-call logic itself.
+  // Reverse geocoding for the Location Details section of the Vehicle
+  // modal (unrelated to HistoryPointModal, which does its own lookup).
   const {
     addressBn: vehicleAddressBn,
     loading: vehicleAddressLoading,
@@ -695,89 +695,15 @@ export default function GoogleMap({
         </View>
       </Modal>
 
-      {/* History Point Info Modal (Start/End flag tap) */}
-      <Modal
-        visible={!!selectedHistoryPoint}
-        transparent
-        animationType='slide'
-        onRequestClose={() => setSelectedHistoryPoint(null)}>
-        <View style={styles.modalOverlay}>
-          <TouchableOpacity
-            style={StyleSheet.absoluteFillObject}
-            onPress={() => setSelectedHistoryPoint(null)}
-          />
-          <View style={[styles.modalContent, { backgroundColor: "#fff" }]}>
-            <View style={styles.modalHeader}>
-              <View style={styles.modalTitleContainer}>
-                <MaterialCommunityIcons
-                  name={
-                    selectedHistoryPoint?.label === "Start Point"
-                      ? "flag"
-                      : "flag-checkered"
-                  }
-                  size={22}
-                  color={
-                    selectedHistoryPoint?.label === "Start Point"
-                      ? "#22c55e"
-                      : "#ef4444"
-                  }
-                />
-                <ThemedText style={styles.modalTitle}>
-                  {selectedHistoryPoint?.label}
-                </ThemedText>
-              </View>
-              <TouchableOpacity onPress={() => setSelectedHistoryPoint(null)}>
-                <Ionicons name='close' size={24} color='#000' />
-              </TouchableOpacity>
-            </View>
-
-            <ScrollView style={styles.modalScroll}>
-              <View style={styles.infoSection}>
-                <InfoRow
-                  icon='car-info'
-                  label='Vehicle'
-                  value={selectedHistoryPoint?.vehicleLabel || "N/A"}
-                  isDark={false}
-                />
-                <InfoRow
-                  icon='clock-outline'
-                  label='Time'
-                  value={formatTime(selectedHistoryPoint?.time)}
-                  isDark={false}
-                />
-                <InfoRow
-                  icon={
-                    selectedHistoryPoint?.status === "Running"
-                      ? "truck-fast"
-                      : "truck"
-                  }
-                  label='Status'
-                  value={selectedHistoryPoint?.status || "N/A"}
-                  isDark={false}
-                />
-                <InfoRow
-                  icon='speedometer'
-                  label='Speed'
-                  value={`${selectedHistoryPoint?.speed || 0} km/h`}
-                  isDark={false}
-                />
-                <InfoRow
-                  icon='crosshairs-gps'
-                  label='Coordinates'
-                  value={
-                    selectedHistoryPoint
-                      ? `${Number(selectedHistoryPoint.lat).toFixed(5)}, ${Number(
-                        selectedHistoryPoint.lng,
-                      ).toFixed(5)}`
-                      : "N/A"
-                  }
-                  isDark={false}
-                />
-              </View>
-            </ScrollView>
-          </View>
-        </View>
-      </Modal>
+      {/* History Point Info Modal (Start/End flag tap) — extracted into
+          its own component; map.js only owns the state and the close
+          handler. */}
+      <HistoryStartEndModal
+        point={selectedHistoryPoint}
+        onClose={() => setSelectedHistoryPoint(null)}
+        formatTime={formatTime}
+        theme={theme}
+      />
     </ThemedView>
   );
 }
