@@ -4,7 +4,7 @@ import FontAwesome5 from "@expo/vector-icons/FontAwesome5";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 
 const ACTIVE_COLOR = "#2563eb";
-const INACTIVE_COLOR = "#9ca3af";
+const INACTIVE_COLOR = "#4b5563";
 
 const TABS = [
   { key: "map", icon: "map", label: "Map" },
@@ -18,24 +18,32 @@ const TABS = [
  */
 export default function TabBar({ activeTab, onTabPress }) {
   return (
-    <View style={styles.tabBar}>
-      {TABS.map((tab) => (
-        <TabButton
-          key={tab.key}
-          icon={tab.icon}
-          label={tab.label}
-          isFontAwesome={tab.isFontAwesome}
-          active={activeTab === tab.key}
-          onPress={() => onTabPress(tab.key)}
-        />
-      ))}
+    <View style={styles.tabBar} pointerEvents="box-none">
+      <View style={styles.pill}>
+        {TABS.map((tab) => (
+          <TabButton
+            key={tab.key}
+            icon={tab.icon}
+            label={tab.label}
+            isFontAwesome={tab.isFontAwesome}
+            active={activeTab === tab.key}
+            onPress={() => onTabPress(tab.key)}
+          />
+        ))}
+      </View>
     </View>
   );
 }
 
-
 const TabButton = ({ icon, label, active, onPress, isFontAwesome }) => (
-  <TouchableOpacity style={styles.tabButton} onPress={onPress} activeOpacity={0.7}>
+  <TouchableOpacity
+    style={styles.tabButton}
+    onPress={onPress}
+    activeOpacity={0.7}
+    accessibilityRole="tab"
+    accessibilityLabel={label}
+    accessibilityState={{ selected: active }}
+  >
     <View style={[styles.iconWrap, active && styles.iconWrapActive]}>
       {isFontAwesome ? (
         <FontAwesome5
@@ -51,40 +59,62 @@ const TabButton = ({ icon, label, active, onPress, isFontAwesome }) => (
         />
       )}
     </View>
-    <Text style={[styles.tabLabel, active && styles.tabLabelActive]}>{label}</Text>
+    <Text
+      style={[styles.tabLabel, active && styles.tabLabelActive]}
+      numberOfLines={1}
+    >
+      {label}
+    </Text>
   </TouchableOpacity>
 );
 
-
-
 const styles = StyleSheet.create({
+  // Overlays the map: absolutely positioned at the bottom, fully transparent.
   tabBar: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 10,
+    backgroundColor: "transparent",
+    paddingHorizontal: 20,
+    paddingTop: 6,
+    paddingBottom: 10,
+  },
+  // Floating pill
+  pill: {
     flexDirection: "row",
-    height: 60,
-    backgroundColor: "#fff",
-    borderTopWidth: 1,
-    borderTopColor: "#f1f5f9",
+    alignItems: "center",
+    justifyContent: "space-around",
+    height: 68,
+    paddingHorizontal: 8,
+    backgroundColor: "#f4f5f8",
+    borderRadius: 30,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: "#e5e7eb",
     elevation: 8,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: -2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 6,
+    shadowColor: "#0f172a",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.12,
+    shadowRadius: 12,
   },
   tabButton: {
     flex: 1,
+    height: "100%",
     justifyContent: "center",
     alignItems: "center",
-    gap: 3,
+    gap: 2,
   },
+  // Rounded tile behind the icon
   iconWrap: {
-    width: 42,
-    height: 28,
+    width: 44,
+    height: 32,
     justifyContent: "center",
     alignItems: "center",
     borderRadius: 14,
   },
   iconWrapActive: {
-    backgroundColor: "#eff6ff",
+    backgroundColor: "#dbeafe",
   },
   tabLabel: {
     fontSize: 11,

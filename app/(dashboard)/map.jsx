@@ -32,9 +32,11 @@ import FollowTopCard from "./_components/FollowTopCard";
 import HistoryModal from "./_components/HistoryModal";
 import HistoryRoute from "./_components/HistoryRoute";
 import InfoRow from "./_components/InfoRow";
+import { TOP_BAR_HEIGHT } from "./_components/TopBar";
 import VehicleListModal from "./_components/VehicleListModal";
 
 const { height } = Dimensions.get("window");
+const TOP_CLEARANCE = TOP_BAR_HEIGHT + 12;
 
 // Builds a soft, low-opacity tint behind a stat icon. Only tries to append
 // an alpha suffix when `color` is a plain 6-digit hex (the normal case for
@@ -355,13 +357,15 @@ export default function GoogleMap({
       )}
 
       {isFollowing && safeFollowPath.length > 0 ? (
-        <FollowTopCard
-          followingVehicle={followingVehicle}
-          followPath={safeFollowPath}
-          isDark={false}
-          theme={theme}
-          formatTime={formatTime}
-        />
+        <View style={styles.followCardWrap} pointerEvents='box-none'>
+          <FollowTopCard
+            followingVehicle={followingVehicle}
+            followPath={safeFollowPath}
+            isDark={false}
+            theme={theme}
+            formatTime={formatTime}
+          />
+        </View>
       ) : (
         <View
           style={[
@@ -788,9 +792,16 @@ const styles = StyleSheet.create({
     alignItems: "center",
     zIndex: 1000,
   },
+  followCardWrap: {
+    position: "absolute",
+    top: TOP_CLEARANCE - 16,
+    left: 0,
+    right: 0,
+    bottom: 0,
+  },
   topCard: {
     position: "absolute",
-    top: 16,
+    top: TOP_CLEARANCE,
     left: 16,
     right: 16,
     borderRadius: 14,
