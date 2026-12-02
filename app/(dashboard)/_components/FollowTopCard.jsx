@@ -1,5 +1,6 @@
 // app/(dashboard)/_components/FollowTopCard.js
 import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { BlurView } from "expo-blur";
 import React, { useState } from "react";
 import { StyleSheet, TouchableOpacity, View } from "react-native";
 import ThemedText from "../../../components/ThemedText";
@@ -63,6 +64,13 @@ function FollowTopCard({ followingVehicle, followPath, theme, formatTime }) {
       onPress={toggleExpand}
       activeOpacity={0.85}>
       {/* Header */}
+      <BlurView
+        intensity={60}
+        tint='light'
+        experimentalBlurMethod='dimezisBlurView'
+        style={styles.glass}
+        pointerEvents='none'
+      />
       <View style={styles.header}>
         <View style={styles.headerLeft}>
           <MaterialCommunityIcons
@@ -312,14 +320,19 @@ const styles = StyleSheet.create({
     right: 16,
     borderRadius: 18,
     padding: 16,
-    backgroundColor: "#ffffff",
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: "rgba(15,23,42,0.06)",
-    shadowColor: "#000",
+    backgroundColor: "rgba(255,255,255,0.6)",   // was "#ffffff"
+    borderWidth: 1,                              // was hairlineWidth
+    borderColor: "rgba(255,255,255,0.7)",        // bright glass edge
+    shadowColor: "#0f172a",
     shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.1,
-    shadowRadius: 12,
-    elevation: 8,
+    shadowOpacity: 0.12,
+    shadowRadius: 16,
+    elevation: 0,                                // see note below
+  },
+  glass: {
+    ...StyleSheet.absoluteFillObject,
+    borderRadius: 17,
+    overflow: "hidden",
   },
   header: {
     flexDirection: "row",
@@ -395,6 +408,7 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     marginBottom: 8,
     opacity: 0.7,
+    color: "#0f172a",
   },
   statsGrid: {
     flexDirection: "row",
@@ -407,6 +421,7 @@ const styles = StyleSheet.create({
   gridValue: {
     fontSize: 15,
     fontWeight: "700",
+    color: "#64748b",
   },
   gridLabel: {
     fontSize: 10,
@@ -422,6 +437,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 12,
     opacity: 0.8,
+    color: "#64748b",
   },
   collapsedHint: {
     alignItems: "center",

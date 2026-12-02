@@ -426,7 +426,7 @@ export default function GoogleMap({
       )}
 
       <TouchableOpacity
-        style={[styles.refreshBtn, { backgroundColor: theme.iconColorFocused }]}
+        style={[styles.refreshBtn]}
         onPress={refresh}
         disabled={locationsLoading}
       >
@@ -845,11 +845,13 @@ const styles = StyleSheet.create({
     position: "absolute",
     bottom: 100,
     right: 16,
-    width: 56,
-    height: 56,
+    width: 48,
+    height: 48,
     borderRadius: 28,
     justifyContent: "center",
     alignItems: "center",
+    backgroundColor: "#1657c8",
+    // backgroundColor: "rgba(15,23,42,0.05)",
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
@@ -860,8 +862,8 @@ const styles = StyleSheet.create({
     position: "absolute",
     bottom: 170,
     right: 16,
-    width: 56,
-    height: 56,
+    width: 48,
+    height: 48,
     borderRadius: 28,
     justifyContent: "center",
     alignItems: "center",

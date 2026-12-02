@@ -2,6 +2,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import FontAwesome5 from "@expo/vector-icons/FontAwesome5";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const ACTIVE_COLOR = "#2563eb";
 const INACTIVE_COLOR = "#4b5563";
@@ -17,8 +18,15 @@ const TABS = [
  * `onTabPress` is called with that key when a tab is tapped.
  */
 export default function TabBar({ activeTab, onTabPress }) {
+  // Absolute children ignore the parent SafeAreaView's padding, so lift the bar
+  // above the system navigation bar / home indicator here.
+  const insets = useSafeAreaInsets();
+
   return (
-    <View style={styles.tabBar} pointerEvents="box-none">
+    <View
+      style={[styles.tabBar, { paddingBottom: insets.bottom + 10 }]}
+      pointerEvents="box-none"
+    >
       <View style={styles.pill}>
         {TABS.map((tab) => (
           <TabButton
