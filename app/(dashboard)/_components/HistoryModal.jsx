@@ -1,17 +1,17 @@
-import React, { useState, useCallback } from "react";
+import { Ionicons } from "@expo/vector-icons";
+import { Picker } from "@react-native-picker/picker";
+import { useCallback, useState } from "react";
 import {
-  View,
+  ActivityIndicator,
+  Alert,
+  ScrollView,
+  StyleSheet,
   Text,
   TouchableOpacity,
-  ScrollView,
-  ActivityIndicator,
-  StyleSheet,
-  Alert,
+  View,
 } from "react-native";
-import { Picker } from "@react-native-picker/picker";
-import { Ionicons } from "@expo/vector-icons";
-import ThemedText from "../../../components/ThemedText";
 import DateTimePickerModal from "react-native-modal-datetime-picker";
+import ThemedText from "../../../components/ThemedText";
 
 export default function HistoryModal({
   vehicles,
@@ -223,7 +223,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: "#e5e7eb",
   },
-  title: { fontSize: 20, fontWeight: "700" },
+  title: { fontSize: 20, fontWeight: "700", color: "#0f172a" },
   scroll: { padding: 16 },
   section: { marginBottom: 20 },
   label: { fontSize: 14, fontWeight: "600", marginBottom: 8 },

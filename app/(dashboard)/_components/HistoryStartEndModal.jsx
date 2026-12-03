@@ -165,7 +165,7 @@ const styles = StyleSheet.create({
     borderBottomColor: "#e5e7eb",
   },
   modalTitleContainer: { flexDirection: "row", alignItems: "center", gap: 12 },
-  modalTitle: { fontSize: 20, fontWeight: "700" },
+  modalTitle: { fontSize: 20, fontWeight: "700", color: "#0f172a" },
   modalScroll: { padding: 20 },
   infoSection: { marginBottom: 20 },
   addressRow: {
@@ -191,8 +191,9 @@ const styles = StyleSheet.create({
     opacity: 0.55,
     letterSpacing: 0.3,
     marginBottom: 2,
+    color: "#0f172a",
   },
-  addressValue: { fontSize: 14, fontWeight: "500", lineHeight: 19 },
+  addressValue: { fontSize: 14, fontWeight: "500", lineHeight: 19, color: "#0f172a" },
   addressLoadingRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   addressLoadingText: { fontSize: 13, opacity: 0.6 },
 });

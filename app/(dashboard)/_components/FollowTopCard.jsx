@@ -382,10 +382,12 @@ const styles = StyleSheet.create({
   compactValue: {
     fontSize: 16,
     fontWeight: "700",
+    color: "#0f172a",
   },
   compactLabel: {
     fontSize: 11,
     opacity: 0.7,
+    color: "#0f172a",
   },
   divider: {
     width: 1,
@@ -426,6 +428,7 @@ const styles = StyleSheet.create({
   gridLabel: {
     fontSize: 10,
     opacity: 0.7,
+    color: "#64748b"
   },
   locationRow: {
     flexDirection: "row",
@@ -450,5 +453,6 @@ const styles = StyleSheet.create({
   hintText: {
     fontSize: 10,
     opacity: 0.5,
+    color: "#0f172a",
   },
 });

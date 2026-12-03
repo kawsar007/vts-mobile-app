@@ -5,8 +5,6 @@ import { StyleSheet, View } from "react-native";
 import { Marker, Polyline } from "react-native-maps";
 import { calculateBearing } from "../../../helper/calculateBearing";
 
-
-
 // Custom Arrow Component — visual equivalent of the web app's
 // `window.google.maps.SymbolPath.FORWARD_CLOSED_ARROW` icon (blue fill,
 // white stroke). That Google Maps JS API symbol only exists in a browser
@@ -389,9 +387,6 @@ const styles = StyleSheet.create({
     width: 22,
     height: 22,
     borderRadius: 11,
-    // backgroundColor: "#2563EB",
-    // borderWidth: 1.5,
-    // borderColor: "#FFFFFF",
     justifyContent: "center",
     alignItems: "center",
     shadowColor: "#000",

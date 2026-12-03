@@ -1,6 +1,6 @@
 // app/(dashboard)/map.js
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
-import React, {
+import {
   useCallback,
   useEffect,
   useMemo,
@@ -10,9 +10,7 @@ import React, {
 import {
   ActivityIndicator,
   Dimensions,
-  Image,
   Modal,
-  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -22,7 +20,6 @@ import MapView, { Marker, PROVIDER_GOOGLE } from "react-native-maps";
 import ThemedText from "../../components/ThemedText";
 import ThemedView from "../../components/ThemedView";
 import { Colors } from "../../constants/Colors";
-import { useReverseGeocoding } from "../../hooks/useReverseGeocode";
 import { useVehicleFollow } from "../../hooks/useVehicleFollow";
 import { useVehicleHistory } from "../../hooks/useVehicleHistory";
 import { useVehicleLocations } from "../../hooks/useVehicleLocations";
@@ -32,9 +29,10 @@ import FollowTopCard from "./_components/FollowTopCard";
 import HistoryModal from "./_components/HistoryModal";
 import HistoryRoute from "./_components/HistoryRoute";
 import HistoryStartEndModal from "./_components/HistoryStartEndModal";
-import InfoRow from "./_components/InfoRow";
 import { TOP_BAR_HEIGHT } from "./_components/TopBar";
+import VehicleDetailsModal from "./_components/VehicleDetailsModal";
 import VehicleListModal from "./_components/VehicleListModal";
+import VehicleMarkerIcon from "./_components/VehicleMarkerIcon";
 
 const { height } = Dimensions.get("window");
 const TOP_CLEARANCE = TOP_BAR_HEIGHT + 12;
@@ -47,38 +45,6 @@ const tint = (color, hexAlpha = "1F", fallback = "rgba(100,116,139,0.12)") =>
   typeof color === "string" && /^#[0-9a-fA-F]{6}$/.test(color)
     ? `${color}${hexAlpha}`
     : fallback;
-
-// Memoized marker visual so a poll tick that doesn't change a vehicle's
-// position/engine state does not force react-native-maps to tear down and
-// re-create that marker's native view.
-const VehicleMarkerIcon = React.memo(function VehicleMarkerIcon({ running }) {
-  return (
-    <View style={styles.markerContainer}>
-      <View style={styles.markerInner}>
-        <Image
-          source={
-            running
-              ? require("../../assets/img/start-car.png")
-              : require("../../assets/img/stop-car.png")
-          }
-          style={styles.markerImage}
-          resizeMode='contain'
-          fadeDuration={0}
-        />
-      </View>
-      {!running && (
-        <View>
-          <Image
-            source={require("../../assets/img/stop-car.png")}
-            style={styles.stopBadgeImage}
-            resizeMode='contain'
-            fadeDuration={0}
-          />
-        </View>
-      )}
-    </View>
-  );
-});
 
 export default function GoogleMap({
   showVehicles,
@@ -100,17 +66,9 @@ export default function GoogleMap({
   // Owned HERE, not inside HistoryRoute: HistoryRoute is rendered as a
   // child of <MapView>, and MapView's native view only accepts
   // map-primitive children (Marker/Polyline/etc.) — mounting a <Modal>
-  // there crashes the native map. This state also feeds HistoryPointModal
+  // there crashes the native map. This state also feeds HistoryStartEndModal
   // (which renders the actual popup, outside MapView) via its `point` prop.
   const [selectedHistoryPoint, setSelectedHistoryPoint] = useState(null);
-
-  // Reverse geocoding for the Location Details section of the Vehicle
-  // modal (unrelated to HistoryPointModal, which does its own lookup).
-  const {
-    addressBn: vehicleAddressBn,
-    loading: vehicleAddressLoading,
-    error: vehicleAddressError,
-  } = useReverseGeocoding(selectedVehicle?.latitude, selectedVehicle?.longitude);
 
   const regionChangeTimeoutRef = useRef(null);
 
@@ -453,192 +411,17 @@ export default function GoogleMap({
         </View>
       )}
 
-      {/* Vehicle Modal */}
-      <Modal
-        visible={!!selectedVehicle}
-        transparent={true}
-        animationType='slide'
-        onRequestClose={() => setSelectedVehicle(null)}>
-        <View style={styles.modalOverlay}>
-          <TouchableOpacity
-            style={StyleSheet.absoluteFillObject}
-            onPress={() => setSelectedVehicle(null)}
-          />
-          <View style={[styles.modalContent, { backgroundColor: "#fff" }]}>
-            <View style={styles.modalHeader}>
-              <View style={styles.modalTitleContainer}>
-                <MaterialCommunityIcons
-                  name={
-                    isEngineRunning(selectedVehicle?.engine)
-                      ? "truck-fast"
-                      : "truck"
-                  }
-                  size={24}
-                  color={getMarkerColor(selectedVehicle?.engine)}
-                />
-                <ThemedText style={styles.modalTitle}>
-                  {selectedVehicle?.vehicle}
-                </ThemedText>
-              </View>
-              <TouchableOpacity onPress={() => setSelectedVehicle(null)}>
-                <Ionicons name='close' size={24} color='#000' />
-              </TouchableOpacity>
-            </View>
-
-            <ScrollView style={styles.modalScroll}>
-              <View
-                style={[
-                  styles.statusBadge,
-                  {
-                    backgroundColor: isEngineRunning(selectedVehicle?.engine)
-                      ? "#22c55e"
-                      : "#ef4444",
-                  },
-                ]}>
-                <Text style={styles.statusText}>
-                  {isEngineRunning(selectedVehicle?.engine)
-                    ? "Running"
-                    : "Stopped"}
-                </Text>
-              </View>
-
-              <View style={styles.infoSection}>
-                <ThemedText style={styles.sectionTitle}>
-                  Vehicle Information
-                </ThemedText>
-                <InfoRow
-                  icon='car-info'
-                  label='Model'
-                  value={selectedVehicle?.model || "N/A"}
-                  isDark={false}
-                />
-                <InfoRow
-                  icon='car-cog'
-                  label='Type'
-                  value={selectedVehicle?.vehicle_type || "N/A"}
-                  isDark={false}
-                />
-                <InfoRow
-                  icon='account'
-                  label='Driver'
-                  value={selectedVehicle?.driver_name || "Not Assigned"}
-                  isDark={false}
-                />
-                <InfoRow
-                  icon='account-tie'
-                  label='Owner'
-                  value={selectedVehicle?.owner_name || "N/A"}
-                  isDark={false}
-                />
-              </View>
-
-              <View style={styles.infoSection}>
-                <ThemedText style={styles.sectionTitle}>
-                  Location Details
-                </ThemedText>
-
-                {/* Reverse-geocoded, human-readable address — resolved by
-                    the useReverseGeocoding hook, not by any logic in this
-                    component. Loading and failure states are shown inline
-                    rather than blocking the rest of the modal, since the
-                    raw coordinates below still work regardless of
-                    geocoder availability. */}
-                <View style={styles.addressRow}>
-                  <View
-                    style={[
-                      styles.addressIconWrap,
-                      { backgroundColor: "rgba(15,23,42,0.06)" },
-                    ]}>
-                    <MaterialCommunityIcons
-                      name='map-marker-radius'
-                      size={16}
-                      color={theme.iconColorFocused}
-                    />
-                  </View>
-                  <View style={styles.addressTextWrap}>
-                    <ThemedText style={styles.addressLabel}>
-                      Address
-                    </ThemedText>
-                    {vehicleAddressLoading ? (
-                      <View style={styles.addressLoadingRow}>
-                        <ActivityIndicator
-                          size='small'
-                          color={theme.iconColorFocused}
-                        />
-                        <ThemedText style={styles.addressLoadingText}>
-                          Resolving location…
-                        </ThemedText>
-                      </View>
-                    ) : (
-                      <ThemedText style={styles.addressValue} numberOfLines={3}>
-                        {vehicleAddressBn ||
-                          (vehicleAddressError
-                            ? "Address unavailable"
-                            : "N/A")}
-                      </ThemedText>
-                    )}
-                  </View>
-                </View>
-
-                <InfoRow
-                  icon='crosshairs-gps'
-                  label='Coordinates'
-                  value={
-                    selectedVehicle?.latitude && selectedVehicle?.longitude
-                      ? `${Number(selectedVehicle.latitude).toFixed(5)}, ${Number(
-                        selectedVehicle.longitude,
-                      ).toFixed(5)}`
-                      : "N/A"
-                  }
-                  isDark={false}
-                />
-                <InfoRow
-                  icon='speedometer'
-                  label='Speed'
-                  value={`${selectedVehicle?.speed || 0} km/h`}
-                  isDark={false}
-                />
-                <InfoRow
-                  icon='clock-outline'
-                  label='Last Update'
-                  value={formatTime(selectedVehicle?.time)}
-                  isDark={false}
-                />
-              </View>
-
-              <View style={styles.infoSection}>
-                <ThemedText style={styles.sectionTitle}>
-                  Device Status
-                </ThemedText>
-                <InfoRow
-                  icon='battery'
-                  label='Battery'
-                  value={`${selectedVehicle?.batt_level || 0}%`}
-                  isDark={false}
-                />
-                <InfoRow
-                  icon='signal'
-                  label='Network'
-                  value={`${selectedVehicle?.network_strength || 0}%`}
-                  isDark={false}
-                />
-                <InfoRow
-                  icon='satellite-variant'
-                  label='Satellites'
-                  value={selectedVehicle?.satellite || 0}
-                  isDark={false}
-                />
-                <InfoRow
-                  icon='air-conditioner'
-                  label='AC Status'
-                  value={selectedVehicle?.ac === 1 ? "On" : "Off"}
-                  isDark={false}
-                />
-              </View>
-            </ScrollView>
-          </View>
-        </View>
-      </Modal>
+      {/* Single Vehicle Details Modal — extracted into its own component;
+          map.js only owns the `selectedVehicle` state (also written by each
+          marker's onPress handler) and the close handler. */}
+      <VehicleDetailsModal
+        vehicle={selectedVehicle}
+        onClose={() => setSelectedVehicle(null)}
+        isEngineRunning={isEngineRunning}
+        getMarkerColor={getMarkerColor}
+        formatTime={formatTime}
+        theme={theme}
+      />
 
       {/* Vehicles List Modal */}
       <Modal
@@ -827,72 +610,5 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.25,
     shadowRadius: 12,
     elevation: 16,
-  },
-  modalHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    padding: 20,
-    borderBottomWidth: 1,
-    borderBottomColor: "#e5e7eb",
-  },
-  modalTitleContainer: { flexDirection: "row", alignItems: "center", gap: 12 },
-  modalTitle: { fontSize: 20, fontWeight: "700" },
-  modalScroll: { padding: 20 },
-  statusBadge: {
-    alignSelf: "flex-start",
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 20,
-    marginBottom: 20,
-  },
-  statusText: { color: "#fff", fontSize: 14, fontWeight: "700" },
-  infoSection: { marginBottom: 20 },
-  sectionTitle: { fontSize: 16, fontWeight: "700", marginBottom: 10 },
-  addressRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 10,
-    paddingVertical: 8,
-    marginBottom: 2,
-  },
-  addressIconWrap: {
-    width: 28,
-    height: 28,
-    borderRadius: 9,
-    justifyContent: "center",
-    alignItems: "center",
-    marginTop: 1,
-  },
-  addressTextWrap: { flex: 1 },
-  addressLabel: {
-    fontSize: 11,
-    fontWeight: "600",
-    opacity: 0.55,
-    letterSpacing: 0.3,
-    marginBottom: 2,
-  },
-  addressValue: { fontSize: 14, fontWeight: "500", lineHeight: 19 },
-  addressLoadingRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  addressLoadingText: { fontSize: 13, opacity: 0.6 },
-  markerContainer: { position: "relative" },
-  markerInner: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    justifyContent: "center",
-    alignItems: "center",
-    shadowColor: "#000",
-    shadowOpacity: 0.3,
-    shadowRadius: 4,
-    elevation: 5,
-  },
-  markerImage: {
-    width: 34,
-    height: 34,
-  },
-  stopBadgeImage: {
-    width: 10,
-    height: 10,
   },
 });
