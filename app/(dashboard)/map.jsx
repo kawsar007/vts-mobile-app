@@ -10,6 +10,7 @@ import {
 import {
   ActivityIndicator,
   Dimensions,
+  Image,
   Modal,
   StyleSheet,
   Text,
@@ -355,12 +356,14 @@ export default function GoogleMap({
             <View style={styles.statDivider} />
 
             <View style={styles.statItem}>
-              <View
-                style={[
-                  styles.statIconWrap,
-                  { backgroundColor: tint("#22c55e") },
-                ]}>
-                <MaterialCommunityIcons name='engine' size={15} color='#22c55e' />
+              <View>
+                {/* <MaterialCommunityIcons name='engine' size={15} color='#22c55e' /> */}
+                <Image
+                  source={require("../../assets/img/start-car.png")}
+                  style={styles.markerImage}
+                  resizeMode='contain'
+                  fadeDuration={0}
+                />
               </View>
               <ThemedText style={styles.statValue}>{stats.running}</ThemedText>
               <ThemedText style={styles.statLabel}>RUNNING</ThemedText>
@@ -369,12 +372,14 @@ export default function GoogleMap({
             <View style={styles.statDivider} />
 
             <View style={styles.statItem}>
-              <View
-                style={[
-                  styles.statIconWrap,
-                  { backgroundColor: tint("#ef4444") },
-                ]}>
-                <MaterialCommunityIcons name='stop' size={15} color='#ef4444' />
+              <View>
+                {/* <MaterialCommunityIcons name='stop' size={15} color='#ef4444' /> */}
+                <Image
+                  source={require("../../assets/img/stop-car.png")}
+                  style={styles.markerImage}
+                  resizeMode='contain'
+                  fadeDuration={0}
+                />
               </View>
               <ThemedText style={styles.statValue}>{stats.stopped}</ThemedText>
               <ThemedText style={styles.statLabel}>STOPPED</ThemedText>
@@ -543,6 +548,7 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     opacity: 0.55,
     letterSpacing: 0.4,
+    color: "#000",
   },
   statDivider: {
     width: StyleSheet.hairlineWidth,
@@ -611,4 +617,8 @@ const styles = StyleSheet.create({
     shadowRadius: 12,
     elevation: 16,
   },
+  markerImage: {
+    width: 34,
+    height: 34,
+  }
 });

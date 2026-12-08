@@ -68,9 +68,7 @@ export default function FollowPath({ path, isActive }) {
           latitude: currentPosition.latitude,
           longitude: currentPosition.longitude,
         }}
-        anchor={{ x: 0.5, y: 0.5 }}
-        flat
-        rotation={currentPosition.bearing || 0}>
+        anchor={{ x: 0.5, y: 0.5 }}>
         <View>
           {/* <MaterialCommunityIcons name='truck-fast' size={24} color='#fff' /> */}
           <Image

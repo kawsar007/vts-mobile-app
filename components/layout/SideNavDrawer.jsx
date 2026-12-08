@@ -1,4 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
 import {
   Animated,
   Dimensions,
@@ -22,33 +23,40 @@ export const SideNavigationDrawer = ({
   user,
   onLogout,
 }) => {
+  const router = useRouter();
+
   if (!visible) return null;
 
+  // Routes under app/(dashboard)/ — the group adds no path segment, so
+  // these are the app's top-level routes (e.g. app/(dashboard)/profile.jsx
+  // -> "/profile").
   const menuItems = [
     {
       icon: "person-outline",
       label: "Profile",
-      action: () => console.log("Profile"),
+      action: () => router.push("/profile"),
     },
     {
       icon: "car-outline",
       label: "My Vehicles",
+      // No dedicated route confirmed yet for this item — left as-is
+      // (not wired to navigation) until that's settled.
       action: () => console.log("Vehicles"),
     },
     {
       icon: "settings-outline",
       label: "Settings",
-      action: () => console.log("Settings"),
+      action: () => router.push("/settings"),
     },
     {
       icon: "help-circle-outline",
       label: "Help & Support",
-      action: () => console.log("Help"),
+      action: () => router.push("/help"),
     },
     {
       icon: "information-circle-outline",
       label: "About",
-      action: () => console.log("About"),
+      action: () => router.push("/about"),
     },
   ];
 

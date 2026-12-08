@@ -5,27 +5,46 @@ import { StyleSheet, View } from "react-native";
 import { Marker, Polyline } from "react-native-maps";
 import { calculateBearing } from "../../../helper/calculateBearing";
 
-// Custom Arrow Component — visual equivalent of the web app's
-// `window.google.maps.SymbolPath.FORWARD_CLOSED_ARROW` icon (blue fill,
-// white stroke). That Google Maps JS API symbol only exists in a browser
-// context, so react-native-maps — which renders through the native
-// iOS/Android map SDKs, not that JS API — has no direct equivalent.
-const ArrowMarker = React.memo(function ArrowMarker({ bearing }) {
+// How long a custom-view marker keeps re-snapshotting after it mounts.
+const MARKER_SETTLE_MS = 500;
+
+// True only for a short window after mount. Each marker settles once, so
+// zoom/pan never switches view tracking back on for existing markers.
+const useInitialViewTracking = () => {
+  const [tracking, setTracking] = useState(true);
+  useEffect(() => {
+    const t = setTimeout(() => setTracking(false), MARKER_SETTLE_MS);
+    return () => clearTimeout(t);
+  }, []);
+  return tracking;
+};
+
+// Visual equivalent of the web app's FORWARD_CLOSED_ARROW. The view is
+// identical for every arrow; direction is applied with the native
+// `rotation` prop, so a bearing change needs no new bitmap.
+const ArrowMarker = React.memo(function ArrowMarker() {
   return (
-    <View style={{ transform: [{ rotate: `${bearing}deg` }] }}>
-      <View style={styles.proArrow}>
-        <MaterialCommunityIcons name='navigation' size={14} color='#3b82f6' />
-      </View>
+    <View style={styles.proArrow}>
+      <MaterialCommunityIcons name='navigation' size={14} color='#3b82f6' />
     </View>
   );
 });
 
-// Isolated, memoized so it only re-renders when `chunks` itself changes —
-// which, since `chunks` is derived purely from `history` (not from zoom
-// or pan), means this never re-renders during a zoom/pan gesture at all.
-// That's the fix for "polylines possibly re-pushed to native on every
-// unrelated re-render": there's no longer an unrelated re-render that can
-// reach this component.
+const ArrowSlot = React.memo(function ArrowSlot({ lat, lng, bearing }) {
+  const tracksViewChanges = useInitialViewTracking();
+  return (
+    <Marker
+      coordinate={{ latitude: lat, longitude: lng }}
+      anchor={{ x: 0.5, y: 0.5 }}
+      flat={true}
+      rotation={bearing}
+      zIndex={15}
+      tracksViewChanges={tracksViewChanges}>
+      <ArrowMarker />
+    </Marker>
+  );
+});
+
 const RoutePolylines = React.memo(function RoutePolylines({ chunks }) {
   return (
     <>
@@ -42,28 +61,41 @@ const RoutePolylines = React.memo(function RoutePolylines({ chunks }) {
   );
 });
 
-// Isolated, memoized group for the direction arrows. Re-renders only when
-// `points` (the already density-capped visible set) or `tracksViewChanges`
-// actually change — not on every HistoryRoute re-render for unrelated
-// reasons.
-const DirectionArrows = React.memo(function DirectionArrows({
-  points,
-  tracksViewChanges,
-}) {
+// Keys are slot numbers, not point indices: on zoom/pan the existing native
+// markers are moved instead of being destroyed and recreated.
+const DirectionArrows = React.memo(function DirectionArrows({ points }) {
   return (
     <>
-      {points.map((point) => (
-        <Marker
-          key={`point-${point.index}`}
-          coordinate={{ latitude: point.lat, longitude: point.lng }}
-          anchor={{ x: 0.5, y: 0.5 }}
-          flat={true}
-          zIndex={15}
-          tracksViewChanges={tracksViewChanges}>
-          <ArrowMarker bearing={point.bearing} />
-        </Marker>
+      {points.map((point, slot) => (
+        <ArrowSlot
+          key={`arrow-slot-${slot}`}
+          lat={point.lat}
+          lng={point.lng}
+          bearing={point.bearing}
+        />
       ))}
     </>
+  );
+});
+
+const HistoryFlag = React.memo(function HistoryFlag({
+  coordinate,
+  icon,
+  color,
+  onPress,
+}) {
+  const tracksViewChanges = useInitialViewTracking();
+  return (
+    <Marker
+      coordinate={coordinate}
+      anchor={{ x: 0.5, y: 1 }}
+      zIndex={30}
+      tracksViewChanges={tracksViewChanges}
+      onPress={onPress}>
+      <View style={styles.flagContainer}>
+        <MaterialCommunityIcons name={icon} size={40} color={color} />
+      </View>
+    </Marker>
   );
 });
 
@@ -74,12 +106,8 @@ const SIMPLIFY_EPSILON_DEGREES = 0.00008; // ~8m tolerance at these latitudes
 const RDP_PREFILTER_CAP = 3000; // bounds RDP's own O(n²) worst case
 const MAX_RENDERED_ROUTE_POINTS = 1500; // hard ceiling on the drawn polyline
 
-// Hard ceiling on simultaneously-rendered direction-arrow markers. Sizing
-// the sampling step from how many points are ACTUALLY in the current
-// viewport (rather than from zoom level alone) keeps the rendered count
-// bounded no matter how densely packed that part of the route is (e.g. a
-// vehicle idling in one spot for a long stretch of the history).
-const MAX_VISIBLE_ARROWS = 200;
+// Hard ceiling on simultaneously-rendered direction-arrow markers.
+const MAX_VISIBLE_ARROWS = 100;
 
 const isPointInRegion = (point, region) => {
   if (!region) return false;
@@ -187,20 +215,23 @@ const HistoryRoute = ({
   const hasFittedRef = useRef(false);
   const [markersReady, setMarkersReady] = useState(false);
 
-  // Cheap content signature (length + first/last timestamp). Used instead
-  // of the raw `history` reference to decide whether the heavy pipeline
-  // below needs to rerun. If an upstream hook ever hands back a new array
-  // reference for what is logically the same data (e.g. a background
-  // refresh), this prevents re-parsing, re-validating, and re-running RDP
-  // simplification on 4,000+ points for no reason — work that otherwise
-  // could land in the same frame as an active zoom gesture.
+  // Cheap content signature. Includes the end coordinates so two different
+  // trips with equal length and timestamps are not treated as the same.
   const historySignature = useMemo(() => {
     if (!isHistoryActive || !Array.isArray(history) || history.length === 0) {
       return "empty";
     }
     const first = history[0];
     const last = history[history.length - 1];
-    return `${history.length}:${first?.time ?? ""}:${last?.time ?? ""}`;
+    return [
+      history.length,
+      first?.time,
+      first?.latitude,
+      first?.longitude,
+      last?.time,
+      last?.latitude,
+      last?.longitude,
+    ].join(":");
   }, [history, isHistoryActive]);
 
   const validPoints = useMemo(() => {
@@ -218,10 +249,7 @@ const HistoryRoute = ({
       .filter(
         (p) => !isNaN(p.lat) && !isNaN(p.lng) && !(p.lat === 0 && p.lng === 0),
       );
-    // Intentionally keyed on the signature, not `history` itself — see
-    // comment above. `history`/`isHistoryActive` are read inside the
-    // factory for their current value, which is correct: the factory only
-    // re-runs when the signature says the data actually changed.
+    // Intentionally keyed on the signature, not `history` itself.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [historySignature]);
 
@@ -241,9 +269,10 @@ const HistoryRoute = ({
     return decimateTo(simplified, MAX_RENDERED_ROUTE_POINTS);
   }, [coords]);
 
+  // Neighbouring chunks share one point so the line has no gap between them.
   const polylineChunks = useMemo(() => {
     const chunks = [];
-    for (let i = 0; i < renderCoords.length; i += POLYLINE_CHUNK_SIZE) {
+    for (let i = 0; i < renderCoords.length - 1; i += POLYLINE_CHUNK_SIZE - 1) {
       chunks.push(renderCoords.slice(i, i + POLYLINE_CHUNK_SIZE));
     }
     return chunks;
@@ -265,38 +294,17 @@ const HistoryRoute = ({
     });
   }, [validPoints]);
 
-  // Density-adaptive arrow sampling, capped at MAX_VISIBLE_ARROWS
-  // regardless of zoom level or point density in the viewport.
+  // Viewport-based sampling, capped at MAX_VISIBLE_ARROWS.
   const visibleArrows = useMemo(() => {
     if (!markersReady || !currentRegion) return [];
 
-    const inRegionIndices = [];
-    for (let i = 0; i < pointsWithBearings.length; i++) {
-      if (isPointInRegion(pointsWithBearings[i], currentRegion)) {
-        inRegionIndices.push(i);
-      }
-    }
-
-    if (inRegionIndices.length === 0) return [];
-
-    const step = Math.max(
-      1,
-      Math.ceil(inRegionIndices.length / MAX_VISIBLE_ARROWS),
+    const inRegion = pointsWithBearings.filter((p) =>
+      isPointInRegion(p, currentRegion),
     );
+    const step = Math.max(1, Math.ceil(inRegion.length / MAX_VISIBLE_ARROWS));
 
-    const visible = [];
-    for (let i = 0; i < inRegionIndices.length; i += step) {
-      visible.push(pointsWithBearings[inRegionIndices[i]]);
-    }
-    return visible;
+    return inRegion.filter((_, i) => i % step === 0);
   }, [markersReady, currentRegion, pointsWithBearings]);
-
-  const [viewsStable, setViewsStable] = useState(false);
-  useEffect(() => {
-    setViewsStable(false);
-    const t = setTimeout(() => setViewsStable(true), 300);
-    return () => clearTimeout(t);
-  }, [visibleArrows, markersReady]);
 
   useEffect(() => {
     if (!isHistoryActive || !mapRef.current || coords.length < 2) {
@@ -338,29 +346,24 @@ const HistoryRoute = ({
     <>
       <RoutePolylines chunks={polylineChunks} />
 
-      <DirectionArrows points={visibleArrows} tracksViewChanges={!viewsStable} />
+      <DirectionArrows points={visibleArrows} />
 
-      {markersReady && validPoints[0] && (
-        <Marker
+      {markersReady && (
+        <HistoryFlag
           coordinate={coords[0]}
-          anchor={{ x: 0.5, y: 1 }}
-          zIndex={30}
-          tracksViewChanges={!viewsStable}
+          icon='flag'
+          color='#22c55e'
           onPress={() =>
             onPointPress?.(buildPointPayload(validPoints[0], "Start Point"))
-          }>
-          <View style={styles.flagContainer}>
-            <MaterialCommunityIcons name='flag' size={40} color='#22c55e' />
-          </View>
-        </Marker>
+          }
+        />
       )}
 
-      {markersReady && validPoints.length > 1 && (
-        <Marker
+      {markersReady && (
+        <HistoryFlag
           coordinate={coords[coords.length - 1]}
-          anchor={{ x: 0.5, y: 1 }}
-          zIndex={30}
-          tracksViewChanges={!viewsStable}
+          icon='flag-checkered'
+          color='#ef4444'
           onPress={() =>
             onPointPress?.(
               buildPointPayload(
@@ -368,15 +371,8 @@ const HistoryRoute = ({
                 "End Point",
               ),
             )
-          }>
-          <View style={styles.flagContainer}>
-            <MaterialCommunityIcons
-              name='flag-checkered'
-              size={40}
-              color='#ef4444'
-            />
-          </View>
-        </Marker>
+          }
+        />
       )}
     </>
   );
