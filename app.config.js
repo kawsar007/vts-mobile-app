@@ -27,7 +27,7 @@ module.exports = {
         "android.permission.ACCESS_FINE_LOCATION"
       ],
       adaptiveIcon: {
-        foregroundImage: "./assets/adaptive-icon.png",
+        foregroundImage: "./assets/img/logo.png",
         backgroundColor: "#ffffff"
       },
       edgeToEdgeEnabled: true,
