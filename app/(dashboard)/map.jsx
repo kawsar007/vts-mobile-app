@@ -34,6 +34,7 @@ import { TOP_BAR_HEIGHT } from "./_components/TopBar";
 import VehicleDetailsModal from "./_components/VehicleDetailsModal";
 import VehicleListModal from "./_components/VehicleListModal";
 import VehicleMarkerIcon from "./_components/VehicleMarkerIcon";
+import VehiclePlateOverlay from "./_components/VehiclePlateOverlay";
 
 const { height } = Dimensions.get("window");
 const TOP_CLEARANCE = TOP_BAR_HEIGHT + 12;
@@ -56,6 +57,7 @@ export default function GoogleMap({
   const theme = Colors.light;
 
   const mapRef = useRef(null);
+  const plateOverlayRef = useRef(null);
   const [mapReady, setMapReady] = useState(false);
   const [markersRendered, setMarkersRendered] = useState(false);
   const [selectedVehicle, setSelectedVehicle] = useState(null);
@@ -294,7 +296,13 @@ export default function GoogleMap({
         showsMyLocationButton
         showsCompass
         loadingEnabled
-        onRegionChangeComplete={handleRegionChangeComplete}>
+        // onRegionChangeComplete={handleRegionChangeComplete}
+        onRegionChange={() => plateOverlayRef.current?.refresh()}
+        onRegionChangeComplete={(region) => {
+          handleRegionChangeComplete(region);
+          plateOverlayRef.current?.refresh();
+        }}
+      >
         {!isHistoryActive && !isFollowing && validLocations.map(renderMarker)}
         <HistoryRoute
           history={safeHistory}
@@ -306,6 +314,13 @@ export default function GoogleMap({
         />
         <FollowPath path={safeFollowPath} isActive={isFollowing} />
       </MapView>
+      <VehiclePlateOverlay
+        ref={plateOverlayRef}
+        mapRef={mapRef}
+        locations={validLocations}
+        ready={mapReady}
+        hidden={isHistoryActive || isFollowing}
+      />
 
       {/* Loading Overlay */}
       {locationsLoading && !locations.length && (
