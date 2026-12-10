@@ -8,6 +8,7 @@ const ACTIVE_COLOR = "#2563eb";
 const INACTIVE_COLOR = "#4b5563";
 
 const TABS = [
+  { key: "menu", icon: "menu", label: "Menu" },
   { key: "map", icon: "map", label: "Map" },
   { key: "history", icon: "history", label: "History", isFontAwesome: true },
   { key: "vehicles", icon: "car", label: "Vehicles" },

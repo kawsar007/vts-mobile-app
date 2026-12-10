@@ -8,7 +8,7 @@ import { SideNavigationDrawer } from "../../components/layout/SideNavDrawer";
 import { useNotifications } from "../../hooks/useNotification";
 import { useUser } from "../../hooks/useUser";
 import TabBar from "./_components/TabBar";
-import TopBar from "./_components/TopBar";
+// import TopBar from "./_components/TopBar";
 import GoogleMap from "./map";
 
 const { width } = Dimensions.get("window");
@@ -94,23 +94,25 @@ export default function DashboardLayout() {
   };
 
   const toggleSideNav = () => setShowSideNav(!showSideNav);
-  const toggleNotifications = () => setShowNotifications(!showNotifications);
+  // const toggleNotifications = () => setShowNotifications(!showNotifications);
 
   // Same branching the inline TabButtons used to carry individually, now
   // centralized since TabBar just reports which tab key was pressed.
-  const handleTabPress = (key) => {
-    if (key === "map") {
-      setShowVehicles(false);
-      setShowHistory(false);
-      setActiveTab("map");
-    } else if (key === "history") {
-      setShowHistory(true);
-      setActiveTab("history");
-    } else if (key === "vehicles") {
-      setShowVehicles(true);
-      setActiveTab("vehicles");
-    }
-  };
+ const handleTabPress = (key) => {
+  if (key === "menu") {
+    toggleSideNav(); // activeTab stays unchanged
+  } else if (key === "map") {
+    setShowVehicles(false);
+    setShowHistory(false);
+    setActiveTab("map");
+  } else if (key === "history") {
+    setShowHistory(true);
+    setActiveTab("history");
+  } else if (key === "vehicles") {
+    setShowVehicles(true);
+    setActiveTab("vehicles");
+  }
+};
 
   return (
     <UserOnly>
@@ -118,12 +120,12 @@ export default function DashboardLayout() {
         <StatusBar barStyle='dark-content' />
 
         {/* Top Bar */}
-        <TopBar
+        {/* <TopBar
           logoSource={require("../../assets/img/logo.png")}
           unseenCount={counts.unseen}
           onMenuPress={toggleSideNav}
           onNotificationsPress={toggleNotifications}
-        />
+        /> */}
 
         {/* MAP + MODALS */}
         <GoogleMap

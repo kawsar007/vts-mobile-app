@@ -30,11 +30,13 @@ import FollowTopCard from "./_components/FollowTopCard";
 import HistoryModal from "./_components/HistoryModal";
 import HistoryRoute from "./_components/HistoryRoute";
 import HistoryStartEndModal from "./_components/HistoryStartEndModal";
-import { TOP_BAR_HEIGHT } from "./_components/TopBar";
+// import { TOP_BAR_HEIGHT } from "./_components/TopBar";
 import VehicleDetailsModal from "./_components/VehicleDetailsModal";
 import VehicleListModal from "./_components/VehicleListModal";
 import VehicleMarkerIcon from "./_components/VehicleMarkerIcon";
 import VehiclePlateOverlay from "./_components/VehiclePlateOverlay";
+
+const TOP_BAR_HEIGHT = 0;
 
 const { height } = Dimensions.get("window");
 const TOP_CLEARANCE = TOP_BAR_HEIGHT + 12;
@@ -557,13 +559,13 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginBottom: 2,
   },
-  statValue: { fontSize: 15, fontWeight: "700", lineHeight: 18 },
+  statValue: { fontSize: 15, fontWeight: "700", lineHeight: 18, color: "#111" },
   statLabel: {
     fontSize: 9.5,
     fontWeight: "600",
     opacity: 0.55,
     letterSpacing: 0.4,
-    color: "#000",
+    color: "#111",
   },
   statDivider: {
     width: StyleSheet.hairlineWidth,
