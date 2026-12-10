@@ -1,78 +1,89 @@
-import { Stack } from "expo-router";
-import {
-  ActivityIndicator,
-  FlatList,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useVehicles } from "../hooks/useVehicles";
+import Constants from "expo-constants";
+import { Image, Platform, StyleSheet, Text, View } from "react-native";
+import { Divider, Row, ScreenShell, Section, ui } from "../components/ScreenShell";
 
-const About = () => {
-  const {
-    vehicles,
-    loading,
-    error,
-    refresh,
-    getNumberPlatesQuery,
-    getNumberPlates,
-    meta,
-  } = useVehicles();
+const FEATURES = [
+  { icon: "locate-outline", title: "Live tracking", subtitle: "See every vehicle's position and engine state" },
+  { icon: "time-outline", title: "Route history", subtitle: "Replay past trips with start and end points" },
+  { icon: "navigate-outline", title: "Follow mode", subtitle: "Track a single vehicle as it moves" },
+  { icon: "notifications-outline", title: "Notifications", subtitle: "Stay informed about your fleet" },
+];
 
-  // Hook is called unconditionally, before any of the early returns below,
-  // so it's available to all three branches (loading / error / content).
-  const insets = useSafeAreaInsets();
-
-  console.log("Get Vehicles Number Plates:--->", getNumberPlates());
-
-  if (loading) {
-    return (
-      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', paddingTop: insets.top, paddingBottom: insets.bottom }}>
-        <Stack.Screen options={{ headerShown: false }} />
-        <ActivityIndicator size="large" />
+const About = () => (
+  <ScreenShell title='About'>
+    <View style={styles.hero}>
+      <View style={styles.logoWrap}>
+        <Image
+          source={require("../assets/img/logo.png")}
+          style={styles.logo}
+          resizeMode='contain'
+          accessibilityLabel='Oton GPS logo'
+        />
       </View>
-    );
-  }
-
-  if (error) {
-    return (
-      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', paddingTop: insets.top, paddingBottom: insets.bottom }}>
-        <Stack.Screen options={{ headerShown: false }} />
-        <Text>Error: {error}</Text>
-        <TouchableOpacity onPress={refresh}>
-          <Text>Retry</Text>
-        </TouchableOpacity>
+      <Text style={styles.tagline}>Vehicle tracking, made simple.</Text>
+      <View style={styles.versionPill}>
+        <Text style={styles.versionText}>
+          Version {Constants.expoConfig?.version ?? "1.0.0"}
+        </Text>
       </View>
-    );
-  }
-
-  return (
-    <View style={{ flex: 1, paddingTop: insets.top }}>
-      <Stack.Screen options={{ headerShown: false }} />
-      <Text>Total Vehicles: {meta?.total}</Text>
-      <Text>User Role: {meta?.user_role}</Text>
-
-      <FlatList
-        data={vehicles}
-        keyExtractor={(item) => item.id.toString()}
-        onRefresh={refresh}
-        refreshing={loading}
-        contentContainerStyle={{ paddingBottom: insets.bottom }}
-        renderItem={({ item }) => (
-          <View style={{ padding: 16, borderBottomWidth: 1 }}>
-            <Text style={{ fontWeight: "bold" }}>{item.number_plate}</Text>
-            <Text>
-              {item.model} - {item.vehicle_type}
-            </Text>
-            <Text>Driver: {item.driver_name}</Text>
-            <Text>Owner: {item.owner_name}</Text>
-            <Text>Status: {item.is_active ? "Active" : "Inactive"}</Text>
-          </View>
-        )}
-      />
     </View>
-  );
-};
+
+    <Section title='What you can do'>
+      {FEATURES.map((f, i) => (
+        <View key={f.title}>
+          {i > 0 && <Divider />}
+          <Row icon={f.icon} title={f.title} subtitle={f.subtitle} />
+        </View>
+      ))}
+    </Section>
+
+    <Section title='App info'>
+      <Row
+        icon='phone-portrait-outline'
+        title='Platform'
+        right={<Text style={styles.value}>{Platform.OS === "ios" ? "iOS" : "Android"}</Text>}
+      />
+      <Divider />
+      <Row
+        icon='pricetag-outline'
+        title='Version'
+        right={<Text style={styles.value}>{Constants.expoConfig?.version ?? "1.1.3"}</Text>}
+      />
+    </Section>
+
+    <Text style={styles.footer}>
+      © {new Date().getFullYear()} Oton GPS. All rights reserved.
+    </Text>
+  </ScreenShell>
+);
 
 export default About;
+
+const styles = StyleSheet.create({
+  hero: {
+    marginTop: 18,
+    alignItems: "center",
+    paddingVertical: 24,
+    paddingHorizontal: 18,
+    backgroundColor: "#fff",
+    borderRadius: 24,
+    shadowColor: "#1e1b4b",
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.08,
+    shadowRadius: 14,
+    elevation: 3,
+  },
+  logoWrap: { width: "70%", height: 64, justifyContent: "center" },
+  logo: { width: "100%", height: "100%" },
+  tagline: { marginTop: 12, fontSize: 14, color: "#475569", textAlign: "center" },
+  versionPill: {
+    marginTop: 12,
+    paddingHorizontal: 13,
+    paddingVertical: 5,
+    borderRadius: 20,
+    backgroundColor: ui.accentTint,
+  },
+  versionText: { fontSize: 12.5, fontWeight: "700", color: ui.accent },
+  value: { fontSize: 14, fontWeight: "600", color: ui.text },
+  footer: { textAlign: "center", fontSize: 12, color: ui.muted, marginTop: 24 },
+});

@@ -159,7 +159,7 @@ export const SideNavigationDrawer = ({
                     styles.versionText,
                     { color: isDark ? "#6b7280" : "#9ca3af" },
                   ]}>
-                  OtonGPS v1.1.2
+                  OtonGPS v1.1.3
                 </Text>
               </View>
             </Animated.View>

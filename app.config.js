@@ -3,7 +3,7 @@ module.exports = {
     scheme: "vtsapp",
     name: "oton_gps",
     slug: "oton_gps",
-    version: "1.0.0",
+    version: "1.1.3",
     orientation: "portrait",
     icon: "./assets/img/logo.png",
     userInterfaceStyle: "light",

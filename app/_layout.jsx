@@ -1,7 +1,8 @@
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { StyleSheet } from "react-native";
-import { SafeAreaProvider } from "react-native-safe-area-context";
+// import { SafeAreaProvider } from "react-native-safe-area-context";
+import { initialWindowMetrics, SafeAreaProvider } from "react-native-safe-area-context";
 import { Colors } from "../constants/Colors";
 import { UserProvider } from "../contexts/UserContext";
 
@@ -15,9 +16,9 @@ const RootLayout = () => {
     // Without this, that hook silently returns all-zero insets — it has
     // no native fallback the way the <SafeAreaView> component does,
     // which is why only hook-based screens were affected.
-    <SafeAreaProvider>
+    <SafeAreaProvider initialMetrics={initialWindowMetrics}>
       <UserProvider>
-        <StatusBar value='auto' />
+        <StatusBar style='auto' />
         <Stack
           screenOptions={{
             headerStyle: { backgroundColor: theme.navBackground },
