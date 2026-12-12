@@ -41,6 +41,9 @@ const TOP_BAR_HEIGHT = 0;
 const { height } = Dimensions.get("window");
 const TOP_CLEARANCE = TOP_BAR_HEIGHT + 12;
 
+const MIN_ZOOM = 3;
+const MAX_ZOOM = 20;
+
 // Builds a soft, low-opacity tint behind a stat icon. Only tries to append
 // an alpha suffix when `color` is a plain 6-digit hex (the normal case for
 // theme/icon colors here); anything else (named color, rgba(...), etc.)
@@ -225,6 +228,17 @@ export default function GoogleMap({
     [startFollowing],
   );
 
+  const handleZoom = useCallback(async (delta) => {
+    try {
+      const camera = await mapRef.current?.getCamera();
+      if (!camera || typeof camera.zoom !== "number") return;
+      const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, camera.zoom + delta));
+      mapRef.current?.animateCamera({ zoom }, { duration: 250 });
+    } catch {
+      // map not ready or camera unavailable: ignore
+    }
+  }, []);
+
   const renderMarker = useCallback(
     (loc) => {
       const lat = parseFloat(loc.latitude);
@@ -298,6 +312,7 @@ export default function GoogleMap({
         showsMyLocationButton
         showsCompass
         loadingEnabled
+        // zoomControlEnabled={true}
         // onRegionChangeComplete={handleRegionChangeComplete}
         onRegionChange={() => plateOverlayRef.current?.refresh()}
         onRegionChangeComplete={(region) => {
@@ -416,6 +431,25 @@ export default function GoogleMap({
           <Ionicons name='refresh' size={24} color='#fff' />
         )}
       </TouchableOpacity>
+
+      {/* Zoom controls */}
+      <View style={styles.zoomControls}>
+        <TouchableOpacity
+          style={styles.zoomBtn}
+          onPress={() => handleZoom(1)}
+          accessibilityLabel='Zoom in'
+          hitSlop={{ top: 2, bottom: 2, left: 6, right: 6 }}>
+          <Ionicons name='add' size={20} color='#1f2937' />
+        </TouchableOpacity>
+        <View style={styles.zoomDivider} />
+        <TouchableOpacity
+          style={styles.zoomBtn}
+          onPress={() => handleZoom(-1)}
+          accessibilityLabel='Zoom out'
+          hitSlop={{ top: 2, bottom: 2, left: 6, right: 6 }}>
+          <Ionicons name='remove' size={20} color='#1f2937' />
+        </TouchableOpacity>
+      </View>
 
       {isFollowing && (
         <TouchableOpacity
@@ -637,5 +671,22 @@ const styles = StyleSheet.create({
   markerImage: {
     width: 34,
     height: 34,
-  }
+  },
+  zoomControls: {
+    position: "absolute",
+    right: 12,
+    top: "50%",
+    transform: [{ translateY: -34 }], // half of the control's ~68px height
+    width: 34,
+    borderRadius: 10,
+    backgroundColor: "rgba(255,255,255,0.72)",
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: "rgba(15,23,42,0.12)",
+  },
+  zoomBtn: { height: 34, justifyContent: "center", alignItems: "center" },
+  zoomDivider: {
+    height: StyleSheet.hairlineWidth,
+    marginHorizontal: 6,
+    backgroundColor: "rgba(15,23,42,0.15)",
+  },
 });
